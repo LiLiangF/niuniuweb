@@ -143,20 +143,22 @@ window.HuashengmiProfile = (() => {
     const raw = lsGet(key);
     if (raw != null) return safeParse(raw, fallback);
 
-    // 首次升级时无感迁移旧本地存档（仅在写入确认后标记已迁移）
-    const migratedFlag = `${PREFIX}:migrated:${scope}:${mod}`;
-    if (!lsGet(migratedFlag)) {
-      const legacy = readLegacyModule(mod);
-      if (legacy != null) {
-        if (writeBatch([
-          { key, value: JSON.stringify(legacy) },
-          { key: migratedFlag, value: '1' }
-        ])) {
+    // 旧版 v3 本地存档仅按设备迁移一次到 guest，避免共享浏览器下多个登录账号重复继承同一份旧档
+    if (scope === 'guest') {
+      const migratedFlag = deviceKey('legacy_migrated_' + mod);
+      if (!lsGet(migratedFlag)) {
+        const legacy = readLegacyModule(mod);
+        if (legacy != null) {
+          if (writeBatch([
+            { key, value: JSON.stringify(legacy) },
+            { key: migratedFlag, value: '1' }
+          ])) {
+            return legacy;
+          }
           return legacy;
         }
-        return legacy;
+        lsSet(migratedFlag, '1');
       }
-      lsSet(migratedFlag, '1');
     }
     return fallback;
   }
@@ -247,6 +249,22 @@ window.HuashengmiProfile = (() => {
     };
   }
 
+  function isValidEntryCardSeq(v) {
+    if (typeof v === 'number') return Number.isInteger(v) && v >= 0 && v <= 999999;
+    if (typeof v === 'string') return v.trim().length > 0 && v.length <= 64;
+    return isPlainObject(v);
+  }
+
+  function entryCardSeqNum(v) {
+    return (typeof v === 'number' && Number.isInteger(v) && v >= 0) ? v : 0;
+  }
+
+  function hasMeaningfulEntryCardSeq(v) {
+    if (typeof v === 'number') return Number.isInteger(v) && v > 0;
+    if (typeof v === 'string') return v.trim().length > 0;
+    return isPlainObject(v) && Object.keys(v).length > 0;
+  }
+
   function hasUnclaimedGuestData() {
     if (lsGet(deviceKey('guest_claimed_by'))) return false;
     const gWish = read('wish', null, 'guest');
@@ -254,7 +272,10 @@ window.HuashengmiProfile = (() => {
     const gLikes = read('likes', null, 'guest');
     const gCheckin = read('checkin', null, 'guest');
     const gCheckinV1 = read('checkin_v1', null, 'guest');
-    return Boolean(gWish || gPet || gLikes || gCheckin || gCheckinV1);
+    const gTier = read('tier_yes_or_yes_v1', null, 'guest');
+    const gEncore = read('encore_setlist_v1', null, 'guest');
+    const gEntrySeq = read('entry_card_seq_v2', null, 'guest');
+    return Boolean(gWish || gPet || gLikes || gCheckin || gCheckinV1 || gTier || gEncore || hasMeaningfulEntryCardSeq(gEntrySeq));
   }
 
   function mergeGuestIntoMember(memberScope, { force = false } = {}) {
@@ -269,7 +290,11 @@ window.HuashengmiProfile = (() => {
     const gPet = read('pet', null, 'guest');
     const gLikes = read('likes', null, 'guest');
     const gCheckin = readMergedCheckinRecord('guest');
-    if (!gWish && !gPet && !gLikes && !gCheckin.lastDay) {
+    const gTier = read('tier_yes_or_yes_v1', null, 'guest');
+    const gEncore = read('encore_setlist_v1', null, 'guest');
+    const gEntrySeq = read('entry_card_seq_v2', null, 'guest');
+    const hasGuestSeq = hasMeaningfulEntryCardSeq(gEntrySeq);
+    if (!gWish && !gPet && !gLikes && !gCheckin.lastDay && !gTier && !gEncore && !hasGuestSeq) {
       lsSet(mergedFlag, String(Date.now()));
       return { ok: true, empty: true };
     }
@@ -283,6 +308,21 @@ window.HuashengmiProfile = (() => {
     if (gPet) entries.push({ key: scopedKey('pet', memberScope), value: JSON.stringify(mergePet(read('pet', null, memberScope), gPet)) });
     if (gLikes) entries.push({ key: scopedKey('likes', memberScope), value: JSON.stringify(mergeLikes(read('likes', null, memberScope), gLikes)) });
     if (gCheckin.lastDay) entries.push({ key: scopedKey('checkin', memberScope), value: JSON.stringify(mergeCheckin(readMergedCheckinRecord(memberScope), gCheckin)) });
+    if (gTier && !read('tier_yes_or_yes_v1', null, memberScope)) {
+      entries.push({ key: scopedKey('tier_yes_or_yes_v1', memberScope), value: JSON.stringify(gTier) });
+    }
+    if (gEncore && !read('encore_setlist_v1', null, memberScope)) {
+      entries.push({ key: scopedKey('encore_setlist_v1', memberScope), value: JSON.stringify(gEncore) });
+    }
+    if (hasGuestSeq) {
+      const mEntrySeq = read('entry_card_seq_v2', null, memberScope);
+      if (entryCardSeqNum(gEntrySeq) > 0) {
+        const mergedSeq = Math.max(entryCardSeqNum(mEntrySeq), entryCardSeqNum(gEntrySeq));
+        entries.push({ key: scopedKey('entry_card_seq_v2', memberScope), value: JSON.stringify(mergedSeq) });
+      } else if (!hasMeaningfulEntryCardSeq(mEntrySeq)) {
+        entries.push({ key: scopedKey('entry_card_seq_v2', memberScope), value: JSON.stringify(gEntrySeq) });
+      }
+    }
     entries.push({ key: mergedFlag, value: String(Date.now()) });
     entries.push({ key: deviceKey('guest_claimed_by'), value: memberScope });
 
@@ -440,7 +480,10 @@ window.HuashengmiProfile = (() => {
       wish: read('wish', null),
       pet: read('pet', null),
       likes: read('likes', null),
-      checkin: readMergedCheckinRecord()
+      checkin: readMergedCheckinRecord(),
+      tier: read('tier_yes_or_yes_v1', null),
+      encore: read('encore_setlist_v1', null),
+      entryCardSeq: read('entry_card_seq_v2', null)
     };
     return 'HSM4-' + encodeUtf8Base64(JSON.stringify(payload));
   }
@@ -514,6 +557,15 @@ window.HuashengmiProfile = (() => {
         if (c[f] != null && (!isNonNegFinite(c[f]) || c[f] > 99999)) return '存档中的签到天数无效';
       }
     }
+    if (json.tier != null && !isPlainObject(json.tier)) {
+      return '存档中的舞台排榜数据格式损坏';
+    }
+    if (json.encore != null && !isPlainObject(json.encore)) {
+      return '存档中的返场节目单数据格式损坏';
+    }
+    if (json.entryCardSeq != null && !isValidEntryCardSeq(json.entryCardSeq)) {
+      return '存档中的入坑卡编号格式损坏';
+    }
     return '';
   }
 
@@ -531,6 +583,11 @@ window.HuashengmiProfile = (() => {
       if (json.pet && isPlainObject(json.pet)) entries.push({ key: scopedKey('pet'), value: JSON.stringify(json.pet) });
       if (json.likes && isPlainObject(json.likes)) entries.push({ key: scopedKey('likes'), value: JSON.stringify(json.likes) });
       if (json.checkin && isPlainObject(json.checkin)) entries.push({ key: scopedKey('checkin'), value: JSON.stringify(normalizeCheckin(json.checkin)) });
+      if (json.tier && isPlainObject(json.tier)) entries.push({ key: scopedKey('tier_yes_or_yes_v1'), value: JSON.stringify(json.tier) });
+      if (json.encore && isPlainObject(json.encore)) entries.push({ key: scopedKey('encore_setlist_v1'), value: JSON.stringify(json.encore) });
+      if (json.entryCardSeq != null && isValidEntryCardSeq(json.entryCardSeq)) {
+        entries.push({ key: scopedKey('entry_card_seq_v2'), value: JSON.stringify(json.entryCardSeq) });
+      }
       if (!writeBatch(entries)) {
         return { ok: false, error: '浏览器存储空间不足或已禁用，存档未导入，原有数据已保留' };
       }
@@ -568,17 +625,59 @@ window.HuashengmiProfile = (() => {
     changeListeners.push(fn);
   }
 
-  async function resolveIdentity() {
+  let identityReqSeq = 0;
+
+  async function resolveIdentity(opts = {}) {
+    const seq = ++identityReqSeq;
+    const force = Boolean(opts && opts.force);
+    const wasReady = state.ready;
+    const prevSig = JSON.stringify([
+      state.scope,
+      state.loggedIn,
+      state.shortLabel,
+      state.huyaVerified,
+      state.pendingGuestMerge,
+      state.identityStatus
+    ]);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
-      const res = await fetch('/api/member/me', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: controller.signal
-      });
-      if (res.ok) {
-        const data = await res.json();
+      let ok = false;
+      let data = null;
+      const memberUI = window.NNMemberUI;
+      if (!force && memberUI && (typeof memberUI.ready === 'function' || typeof memberUI.getState === 'function')) {
+        let uiState = null;
+        if (typeof memberUI.ready === 'function') {
+          uiState = await memberUI.ready();
+        } else {
+          const cur = memberUI.getState();
+          if (cur && cur.loaded) uiState = cur;
+        }
+        if (seq !== identityReqSeq) return getSnapshot();
+        if (uiState && typeof uiState.logged_in === 'boolean') {
+          if (uiState.ok !== false) {
+            ok = true;
+            data = uiState;
+          } else {
+            state.identityStatus = 'error';
+            return getSnapshot();
+          }
+        }
+      }
+      if (!ok) {
+        const res = await fetch('/api/member/me', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (seq !== identityReqSeq) return getSnapshot();
+        if (res.ok) {
+          data = await res.json();
+          ok = true;
+        }
+      }
+      if (seq !== identityReqSeq) return getSnapshot();
+      if (ok && data) {
         if (data && data.logged_in && data.member && data.member.id != null) {
           const m = data.member;
           const nextScope = 'u_' + String(m.id);
@@ -596,28 +695,51 @@ window.HuashengmiProfile = (() => {
           state.shortLabel = nick;
           state.huyaVerified = Boolean(m.huya_uid);
           state.label = state.huyaVerified ? `@${nick}（虎牙已认证 · 本地档案）` : `@${nick}（本地档案）`;
+          state.pendingGuestMerge = false;
           mergeGuestIntoMember(nextScope);
         } else {
+          state.loggedIn = false;
           state.identityStatus = 'guest';
+          state.scope = 'guest';
+          state.member = null;
+          state.shortLabel = '游客';
+          state.huyaVerified = false;
+          state.pendingGuestMerge = false;
+          state.label = '游客本地档案';
         }
       } else {
         state.identityStatus = 'error';
       }
     } catch {
+      if (seq !== identityReqSeq) return getSnapshot();
       // dev-preview 或网络超时静默降级为游客本地档案，标记状态避免误合并
       state.identityStatus = 'error';
     } finally {
       clearTimeout(timer);
-      state.ready = true;
-      emitReady();
-      emitChange('identity');
+      if (seq === identityReqSeq) {
+        state.ready = true;
+        emitReady();
+        const nextSig = JSON.stringify([
+          state.scope,
+          state.loggedIn,
+          state.shortLabel,
+          state.huyaVerified,
+          state.pendingGuestMerge,
+          state.identityStatus
+        ]);
+        if (!wasReady || nextSig !== prevSig) {
+          emitChange('identity');
+        }
+      }
     }
+    return getSnapshot();
   }
 
   resolveIdentity();
 
   return {
     getState: getSnapshot,
+    refreshIdentity: resolveIdentity,
     getTodayKey,
     getYesterdayKey,
     read,

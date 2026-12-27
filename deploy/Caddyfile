@@ -1,37 +1,86 @@
 {$DOMAIN} {
     encode gzip
-    # Only the pond document can request IP geolocation and local weather.
-    map {path} {pond_connect} {
+    request_body {
+        max_size 12MB
+    }
+    # Route-scoped connect-src / media-src / worker-src / Referrer-Policy exceptions.
+    # Huya CDN lines (e.g. tx.flv.huya.com) issue 302 redirects to regional ISP edge hosts (e.g. *.bytefcdnrd.com),
+    # so /live-wall allows https: in connect-src/media-src while keeping script-src and all other routes locked down.
+    map {path} {doc_connect} {
         ~^/star/liyuxuan/?$ "'self' https://get.geojs.io https://api.open-meteo.com"
-        default "'self'"
+        ~^/live-wall/?$     "'self' https: wss://cdnws.api.huya.com"
+        default             "'self'"
+    }
+    map {path} {doc_media} {
+        ~^/live-wall/?$ "'self' blob: https:"
+        default         "'self'"
+    }
+    map {path} {doc_worker} {
+        ~^/live-wall/?$ "'self' blob:"
+        default         "'self'"
+    }
+    map {path} {doc_referrer} {
+        ~^/live-wall/?$ "no-referrer"
+        default         "strict-origin-when-cross-origin"
+    }
+    # Anonymous GET edge micro-cache filenames written by api into /run/nncm-edge-cache.
+    map {uri} {edge_cache_file} {
+        /api/cosmos/home                  /cosmos-home.json
+        /api/cosmos/site-notice           /cosmos-site-notice.json
+        ~^/api/cosmos/star/([a-z0-9_-]+)$ /cosmos-star-${1}.json
+        /api/overview?range=today         /overview-today.json
+        /api/digest                       /digest.json
+        /api/consumers?range=7d           /consumers-7d.json
+        default                           ""
     }
     header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options nosniff
         X-Frame-Options SAMEORIGIN
-        Referrer-Policy strict-origin-when-cross-origin
+        Referrer-Policy {doc_referrer}
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
-        Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://*.msstatic.com https://downhdlogo.yy.com https://thirdwx.qlogo.cn https://thirdqq.qlogo.cn; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src {pond_connect}; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://*.msstatic.com https://downhdlogo.yy.com https://thirdwx.qlogo.cn https://thirdqq.qlogo.cn; media-src {doc_media}; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src {doc_connect}; worker-src {doc_worker}; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
         -Server
     }
 
     @versioned query v=*
     handle_path /assets/* {
-        root * /srv/assets
+        root * /srv/releases/current/public/assets
+        @static_ok file
+        log_skip @static_ok
         header @versioned Cache-Control "public, max-age=31536000, immutable"
         @unversioned_assets not query v=*
         header @unversioned_assets Cache-Control "public, max-age=300, must-revalidate"
-        file_server
+        file_server {
+            precompressed br gzip
+        }
     }
     # Only this document uses the API. All other star assets stay on Caddy.
     handle /stars/xiaowei/legacy/index.html {
         reverse_proxy api:3210 {
             header_up X-Real-IP {remote_host}
+            transport http {
+                keepalive 55s
+                keepalive_idle_conns_per_host 64
+                dial_timeout 2s
+                response_header_timeout 35s
+            }
         }
     }
     handle_path /stars/* {
         @private_quiz path /qiaoqiao/quiz-bank.json
         respond @private_quiz 404
-        root * /srv/stars
+        @blocked_star_files path *.py *.md *.sh *.test.mjs *.php /.git* */.git*
+        respond @blocked_star_files 404
+        @blocked_star_build path_regexp (?i)(^|[/_.-])build-[^/]+\.mjs$
+        respond @blocked_star_build 404
+        root * /srv/releases/current/stars
+        @static_ok {
+            file
+            not path /qiaoqiao/quiz-bank.json *.py *.md *.sh *.test.mjs *.php /.git* */.git*
+            not path_regexp (?i)(^|[/_.-])build-[^/]+\.mjs$
+        }
+        log_skip @static_ok
         @star_assets_unversioned {
             path_regexp ^/[^/]+/assets/.+
             not query v=*
@@ -43,16 +92,51 @@
         header @versioned Cache-Control "public, max-age=31536000, immutable"
         header @star_assets_unversioned Cache-Control "public, max-age=86400"
         header @star_other_unversioned Cache-Control "public, max-age=300, must-revalidate"
-        file_server
+        file_server {
+            precompressed br gzip
+        }
     }
     handle_path /uploads/* {
         root * /srv/uploads
+        @static_ok file
+        log_skip @static_ok
         header Cache-Control "public, max-age=31536000, immutable"
         file_server
+    }
+    # Loopback-only internal endpoints (e.g. /api/internal/metrics) are never exposed externally.
+    handle /api/internal/* {
+        respond 404
+    }
+    # Zero-copy tmpfs edge micro-cache for anonymous read endpoints; misses fall through to api.
+    @edge_hit {
+        method GET
+        not header Cookie *
+        not header Authorization *
+        expression `{edge_cache_file} != ""`
+        file {
+            root /run/nncm-edge-cache
+            try_files {edge_cache_file}
+        }
+    }
+    handle @edge_hit {
+        root * /run/nncm-edge-cache
+        rewrite * {edge_cache_file}
+        header Content-Type "application/json; charset=utf-8"
+        header Cache-Control "public, max-age=0, must-revalidate"
+        header >Vary "Accept-Encoding"
+        file_server {
+            precompressed br gzip
+        }
     }
     handle {
         reverse_proxy api:3210 {
             header_up X-Real-IP {remote_host}
+            transport http {
+                keepalive 55s
+                keepalive_idle_conns_per_host 64
+                dial_timeout 2s
+                response_header_timeout 35s
+            }
         }
     }
 

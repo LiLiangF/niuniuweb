@@ -19,9 +19,17 @@ test('public cosmetics are opt-in and masked or hidden accounts are not exposed 
 });
 test('public wall requires current binding, visible UID, verified note and explicit public preferences',()=>{
  const s=read('cosmos.mjs');
- const projections=[...s.matchAll(/WHERE c.member_id=wall_notes.member_id[\s\S]*?AS cosmetics/g)];
- assert.equal(projections.length,2);
- for(const [q] of projections)for(const boundary of ['c.equipped=1','u.disabled=0','wall_notes.member_verified=1','u.profile_public=1',"u.leaderboard_visibility='public'",'u.huya_uid IS NOT NULL','NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid=u.huya_uid)'])assert.ok(q.includes(boundary),boundary);
+ const fnStart=s.indexOf('async function attachWallNoteCosmetics(');
+ assert.ok(fnStart>0,'attachWallNoteCosmetics helper must exist');
+ const fnBody=s.slice(fnStart,fnStart+2400);
+ for(const boundary of ['member_verified','getMemberPrivacyMap()','getHiddenUidSet()','!pref.huya_uid','!pref.profile_public',"pref.leaderboard_visibility !== 'public'",'hiddenUids.has(pref.huya_uid)','equipped = 1']){
+  assert.ok(fnBody.includes(boundary),boundary);
+ }
+ const calls=[...s.matchAll(/attachWallNoteCosmetics\(/g)];
+ assert.ok(calls.length>=3,'attachWallNoteCosmetics must be wired into both home and star wall projections');
+ const privStart=s.indexOf('async function getMemberPrivacyMap(');
+ assert.ok(privStart>0);
+ assert.ok(s.slice(privStart,privStart+900).includes('disabled = 0'));
  const start=s.indexOf("pathname === '/api/member/shop/equip'");assert.match(s.slice(start,start+2200),/cosmeticsOnly: true, clearHome: true/);
 });
 test('all four public styles retain finite animations and reduced-motion support; wallet shows visibility settings',()=>{
@@ -39,7 +47,7 @@ test('pulse decoration reuses privacy snapshot and both chat/gift authors; globa
  const src=read('server.mjs');const pulse=src.slice(src.indexOf('getLivePulse: async'),src.indexOf('getUserChatCountInRoom: async'));
  assert.match(pulse,/visibleCosmetics\(u,\{memberPrivacyMap:privacyMap,hiddenUids\}\)/);
  assert.match(pulse,/\.\.\.pulseDecoration\(uid\)/);assert.match(pulse,/\.\.\.pulseDecoration\(r.uid\)/);
- const ui=read('public/assets/cosmos.js');assert.match(ui,/pulseAuthor\(d\)/);assert.match(ui,/pulseAuthor\(ch\)/);
+ const ui=read('public/assets/cosmos.js');assert.match(ui,/pulseAuthor\(d\)/);assert.match(ui,/pulseAuthor\(ch,\s*true\)/);
  const app=read('public/assets/app.js');
  const chat=app.slice(app.indexOf('  function renderChatModal('),app.indexOf('  function trapModalTab('));
  const replay=app.slice(app.indexOf('  function renderReplayModal('),app.indexOf('  function attLevelCls('));

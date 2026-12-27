@@ -10,13 +10,13 @@
 ├── releases/            # 从目标镜像提取的只读前端快照，保留在 src 之外
 ├── pgdata/              # PostgreSQL 16 持久化数据目录
 ├── data/                # 上传文件（uploads/，含 bili_cache/、previews/、thumbs/）、持久化配置（config.json）、私有题库（exam-private/）及历史归档
-├── backups/             # PostgreSQL 逻辑热备（niuniu-*.sql.gz，默认保留 7 天）
+├── backups/             # PostgreSQL 逻辑热备（niuniu-*.dump，兼容清理旧版 niuniu-*.sql.gz，默认保留 7 天）
 └── caddy/
     ├── data/            # Caddy 证书与状态
     └── config/          # Caddy 配置缓存
 ```
 
-`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`（居民）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、可选 `NNCM_EXAM_BETA_PASSWORD=...`（前四级居民考试内测密码，留空即免密码开放）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生专用内测密码）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
 
 ### 生产直播间配置持久化（`config-loader.mjs`）
 
@@ -38,14 +38,14 @@
 
 ### 媒体缩略图派生与回填（`media-pipeline.mjs` / `media-backfill.mjs`）
 
-- 站内新上传图片会由 `media-pipeline.mjs` 异步生成 WebP 预览图（`uploads/previews/<stem>.webp`）与缩略图（`uploads/thumbs/<stem>.webp`），原图保持无损。
+- 站内新上传图片由 `media-pipeline.mjs` 异步生成 WebP 预览图（`uploads/previews/<stem>.webp`，静态单次解码级联缩放 `effort: 2`）与缩略图（`uploads/thumbs/<stem>.webp`），原图保持无损；动图上限收紧为 `16_000_000` 像素（64 MiB RGBA，`effort: 1`）。生产环境默认 `NNCM_MEDIA_MODE=worker`，上传后写入 PG `media_jobs` 并经 `NOTIFY nncm_media_job` 由独立 `192m` `jobs` 容器（`jobs-worker.mjs`）隔离消费，防止动图转码 OOM 影响主站 `api`。
 - 为历史上传图片幂等补齐派生图（不改动原图）：
   ```bash
   docker compose exec api node media-backfill.mjs --data-dir /data --dry-run
   docker compose exec api node media-backfill.mjs --data-dir /data
   ```
 - **B 站定点 UP 主采集与历史 BV 号回填（`bili-sync.mjs` / `backfill-clip-bvid.mjs`）**：
-  - 全站关键词盲搜已停用，仅同步总站长在后台配置的 `bili_watch_ups` 白名单 UP 主。若云服务器匿名 WBI 触发 `-352/-401` 风控，可在 `deploy/.env` 填入只读 `NNCM_BILI_COOKIE` 并重启 `api`（严禁把真实 Cookie 提交进仓库或写入数据库/日志）。
+  - 全站关键词盲搜已停用，仅同步总站长在后台配置的 `bili_watch_ups` 白名单 UP 主；生产默认由独立 `jobs` 容器调度（`NNCM_BILI_SYNC_IN_API=0`、`NNCM_BILI_SYNC_INTERVAL_MS` 默认 2 小时），遇 `-352/-401/-412/-799` 风控码立即清空 WBI 缓存并熔断本轮后续 UP 请求。若云服务器匿名 WBI 触发风控，可在 `deploy/.env` 填入只读 `NNCM_BILI_COOKIE` 并重建 `jobs` 与 `api`（严禁把真实 Cookie 提交进仓库或写入数据库/日志）。
   - 定期孤儿清理（及后台「清理孤儿图片与失效封面」按钮）会同步回收 `uploads/bili_cache/` 中数据库已无引用的过期封面文件。
   - 为历史上手动投稿的 B 站链接幂等回填 `clips.bvid`（防止与 UP 主采集重复入库）：
     ```bash
@@ -56,8 +56,12 @@
 ### Caddy 静态直出与特例路由（`deploy/Caddyfile`）
 
 - 鲤鱼炫天气同步仅在 `/star/liyuxuan` 和 `/star/liyuxuan/` 的 CSP `connect-src` 增加 `https://get.geojs.io` 和 `https://api.open-meteo.com`。其他页面保留 `'self'`。先核对服务配额和使用条款，按[授权表变更记录](../docs/changes/2026-12-23-liyuxuan-weather.md)确认 API 和表已就绪，再加载配置并检查目标页与其他页的响应头，最后发布站内页面。回退时先撤回页面，单独恢复旧 Caddyfile 并重新加载，保留专表。
+- 同屏直播页仅在 `/live-wall` 和 `/live-wall/` 局部放行 `Referrer-Policy: no-referrer`、`connect-src`（`'self' https: wss://cdnws.api.huya.com`，覆盖虎牙 `TX` 等线路 302 跳转至地区边缘节点域名）、`media-src`（`'self' blob: https:`）与 `worker-src`（`'self' blob:`），其余所有路径仍保持 `strict-origin-when-cross-origin` 与 `'self'`。支持通过 `deploy/.env` 可选配置 `NNCM_LIVE_WALL_DISABLED_ROOMS` / `NNCM_LIVE_WALL_GUARD_ROOMS`（逗号分隔房间号）控制单房策略；服务端运行镜像已将 `live-wall.mjs` 加入 `deploy/Dockerfile` 复制清单，零视频流量经过服务器。详见[同屏直播说明](../docs/live-wall.md)。
 - `/assets/*`、`/stars/*`：带 `?v=*` 返回 `public, max-age=31536000, immutable`；未带版本参数的 `/stars/*/assets/*` 返回 `max-age=86400`，其余返回 `max-age=300, must-revalidate`。
-- `/stars/qiaoqiao/quiz-bank.json`：Caddy 层直接返回 `404`。
+- 静态编译、预压缩与路径映射：镜像采用两阶段构建（`builder` 阶段运行 [build-dist.mjs](build-dist.mjs) 调用开发依赖 `esbuild` + `lightningcss` 按站合并压缩 CSS/JS、生成 8 位 SHA-256 内容哈希并排除非运行文件，随后由 [precompress-static.mjs](precompress-static.mjs) 预生成 `.br`/`.gz` 伴随文件；运行镜像仅执行 `npm ci --omit=dev`，不含构建工具，贡献者本地 `node dev-preview.mjs` 保持零构建）。Caddy 挂载 `${NNCM_RELEASES_DIR:-/opt/niuniu/releases}:/srv/releases:ro`，经 `/srv/releases/current` 软链指向当前发布目录，对 `/assets/*`、`/stars/*` 启用 `file_server { precompressed br gzip }` 与 `log_skip @static_ok`（仅跳过正常静态命中，保留 404/探针日志）。
+- 匿名公共 GET 边缘微缓存：Caddy 以只读方式挂载 32 MiB `nncm_edge_cache` RAM `tmpfs`（`/run/nncm-edge-cache`），仅当请求为 `GET` 且**无 `Cookie` 与 `Authorization` 头**且对应快照存在时，直接以 `Cache-Control: public, max-age=0, must-revalidate`、`Vary: Accept-Encoding`、`precompressed br gzip` 返回预序列化快照（覆盖 `/api/cosmos/home`、`/api/cosmos/site-notice`、`/api/cosmos/star/<slug>`、`/api/overview?range=today`、`/api/digest`、`/api/consumers?range=7d`）；未命中或失效 `unlink` 后无缝回落至 `api:3210`。
+- 全局请求与传输加固：全站启用 `request_body { max_size 12MB }` 与 `Strict-Transport-Security "max-age=31536000; includeSubDomains"`；`/api/internal/*` 在 Caddy 层直接返回 `404`（仅本机环回可读 `/api/internal/metrics`）；`reverse_proxy api:3210` 配置 `transport http`（`keepalive 55s`、`keepalive_idle_conns_per_host 64`、`dial_timeout 2s`、`response_header_timeout 35s`），与 Node 侧 `keepAliveTimeout=75s`、`headersTimeout=76s`、`requestTimeout=35s` 对齐。
+- `/stars/qiaoqiao/quiz-bank.json` 与 `/stars/*` 下的非运行文件（`*.py`、`*build-*.mjs`、`*.md`、`*.sh`、`*.test.mjs`、`*.php`、`/.git*`、`*/.git*`）：Caddy 层直接返回 `404`。
 - `/stars/xiaowei/legacy/index.html`：特例反代至 `api:3210`，由 `server.mjs` 按固定白名单参数渲染 `public/xiaowei-frame.html`。
 - `/uploads/*`：Caddy 直接从 `/srv/uploads` 提供不可变静态直出（含 `bili_cache/`、`previews/`、`thumbs/`）。
 - 访问日志输出到 `/data/logs/access.log`（20 MiB 轮转，保留 10 份 / 72h），并自动对 IP 掩码与敏感查询参数/请求头脱敏。
@@ -69,12 +73,13 @@
 ```bash
 docker compose up -d --no-build --pull never  # 仅用本地已有镜像启动已配置的服务
 docker compose ps                # 查看状态与健康检查
-docker compose logs -f api collector caddy
+docker compose logs -f api jobs collector caddy
 docker compose restart api
+docker compose restart jobs
 docker compose restart collector
 ```
 
-服务说明：`api` 只监听宿主机 `127.0.0.1:3210`，`caddy` 对外提供 80/443，`collector` 无端口。
+服务说明：`api` 只监听宿主机 `127.0.0.1:3210`，`caddy` 对外提供 80/443，`jobs`（媒体转码与 B 站同步）和 `collector`（虎牙采集与日汇总）均无对外端口。
 
 ## 更新发版
 
@@ -87,8 +92,8 @@ docker compose restart collector
 
 1. 使用通过回归的干净提交，同步到服务器 src，保留 deploy/.env、数据和 src 外的 releases。核对部署磁盘空间，保存旧提交、运行镜像 ID、旧标签、Caddyfile、Compose 和 .env。确认旧标签指向正在运行的应用镜像，且镜像含 /app/public/assets 和 /app/stars。若只有 latest，先给运行中的镜像另加一个未占用的恢复标签。不要清理恢复镜像。
 2. 在 deploy 目录执行 `bash backup.sh pre-deploy`，确认成功。使用未占用的新标签执行 `bash deploy.sh <新标签>`。已有标签即拒绝，不能用相同命令覆盖旧镜像。新版本只构建一次 api 镜像，采集器共用该镜像。
-3. 脚本从目标镜像提取静态目录到 releases，先单独重建 API 并等待最多约 90 秒。API 未通过时保留原采集器。通过后切换采集器，检查两者的镜像 ID、运行状态、重启次数及 Docker 健康。采集验收最长等待约 150 秒，需在采集器启动后看到两个递增的健康心跳及新房间元数据写入。有直播时还需看到本轮新弹幕、礼物或在线样本。休播时仅验证房间元数据，不要求观众发言。该检查不能代替逐房数据对账。
-4. 应用通过后切换 Caddy 静态挂载，确认代理运行，再写回 .env 的 TAG 和 NNCM_STATIC_ROOT。复核域名下的页面、静态资源、接口、采集队列和实际直播数据。全程允许短时版本混用和服务中断。持续异常时停止后续操作并回退。
+3. 脚本计算采集器运行时文件（`collector.mjs`、`db.mjs`、`jce.mjs`、`rollup.mjs`、`runtime.mjs`、`config-loader.mjs`、`package-lock.json`）的确定性 SHA-256 哈希写入镜像标签 `org.nncm.collector-hash`。从目标镜像提取预压缩静态快照到 `releases/` 后，若当前 `collector` 已处于 `running healthy` 且哈希一致则直接跳过重启（零采集断流；需强制重启可设 `NNCM_FORCE_COLLECTOR_RESTART=1`）；仅在哈希变化或未就绪时先重建 `collector` 并等待健康（最长约 150 秒；失败时保留原 API、Jobs 与 Caddy 不动）。随后重建 `api` 与 `jobs` 并等待 `api` 健康（最长约 90 秒）。
+4. API 健康后立即原子切换 `/opt/niuniu/releases/current` 软链；若 `caddy` 已运行且挂载了 `/srv/releases` 与 `/run/nncm-edge-cache`，则原地执行 `caddy reload`（零 H2/H3 断连；首次从旧版升级或需强制重建时可由 `NNCM_FORCE_CADDY_RECREATE=1` 触发重建）。随后执行 `check-release.mjs` 验收采集器心跳与写库证据（最长约 150 秒），通过后原子写回 `.env` 的 `TAG`、`NNCM_STATIC_ROOT` 与 `NNCM_RELEASES_DIR`。注：PostgreSQL 参数更新需按维护窗口单独重建 `postgres`，`deploy.sh` 永不重启数据库。
 
 ## 回滚
 
@@ -106,17 +111,19 @@ cron（每天 03:30）：
 30 3 * * * /opt/niuniu/src/deploy/backup.sh >> /opt/niuniu/backups/backup.log 2>&1
 ```
 
-手工备份（带前缀）：`./backup.sh pre-deploy` → `/opt/niuniu/backups/niuniu-pre-deploy-YYYYMMDD-HHMM.sql.gz`。脚本使用 `pg_dump | gzip` 在线热备并校验压缩完整性，自动清理超期备份。
+手工备份（带前缀）：`./backup.sh pre-deploy` → `/opt/niuniu/backups/niuniu-pre-deploy-YYYYMMDD-HHMM.dump`。脚本在 PostgreSQL 容器内以低优先级（`nice -n 19 ionice -c 3`，不支持 `ionice` 时自动退回 `nice`）执行 `pg_dump -Fc -Z 1 --no-owner --no-acl --lock-wait-timeout=10000` 在线热备，并通过 `pg_restore -Fc -l` 校验目录完整性后原子落盘，同时清理超期的 `.dump` 及旧版 `.sql.gz`/`.db` 备份。
 
 ## 恢复
 
 ```bash
 cd /opt/niuniu/src/deploy
 docker compose stop collector api
-gunzip -c /opt/niuniu/backups/niuniu-YYYYMMDD-HHMM.sql.gz | docker exec -i niuniu-postgres-1 psql -U niuniu -d niuniu
+docker exec -i niuniu-postgres-1 pg_restore -U niuniu -d niuniu --clean --if-exists --no-owner --no-acl < /opt/niuniu/backups/niuniu-YYYYMMDD-HHMM.dump
 docker compose up -d
 curl -fsS http://127.0.0.1:3210/api/health
 ```
+
+旧版 `.sql.gz` 备份仍可沿用 `gunzip -c /opt/niuniu/backups/niuniu-YYYYMMDD-HHMM.sql.gz | docker exec -i niuniu-postgres-1 psql -U niuniu -d niuniu` 恢复。
 
 ## 迁移到新机
 
@@ -156,22 +163,31 @@ curl -fsS http://127.0.0.1:3210/api/health
   - `work_mem=8MB`：`external merge Disk: 13MB`，总耗时 `580.28 ms`（扫描 `67.56 ms`）
   - `work_mem=24MB`：`external merge Disk: 13MB`，总耗时 `617.16 ms`（扫描 `57.01 ms`）
   - `work_mem=48MB`：`quicksort Memory: 31MB`，总耗时 `579.09 ms`（扫描 `54.54 ms`）
-- **当前生效配置**（以 [docker-compose.yml](docker-compose.yml) 为准）：
-  - PostgreSQL：`shared_buffers=256MB`、`effective_cache_size=1280MB`、`work_mem=6MB`、`maintenance_work_mem=64MB`、`max_connections=60`、`mem_limit: 1536m`；
-  - 其余容器限额：`api` `512m`、`collector` `384m`、`caddy` `512m`（`GOMEMLIMIT=400MiB`）。
+- **当前生效配置（总上限 2,912 MiB，含 32 MiB `tmpfs`，以 [docker-compose.yml](docker-compose.yml) 为准）**：
+  - PostgreSQL：`1536m`（`shm_size: 512m`、`stop_grace_period: 60s`），`shared_buffers=384MB`、`effective_cache_size=1152MB`、`work_mem=6MB`、`maintenance_work_mem=64MB`、`max_connections=50`、`random_page_cost=1.1`、`effective_io_concurrency=200`、`max_wal_size=2GB`、`autovacuum_vacuum_scale_factor=0.02`、`autovacuum_vacuum_insert_scale_factor=0.02`、全局 `synchronous_commit=on`（采集器批写事务内显式 `SET LOCAL synchronous_commit=off`）、`lock_timeout=3s`、`idle_in_transaction_session_timeout=15s`；
+  - 其余容器限额：`api` `512m`（`PG_POOL_MAX=14`、`NNCM_EDGE_CACHE_DIR=/run/nncm-edge-cache`、`NNCM_MEDIA_MODE=worker`、`NNCM_BILI_SYNC_IN_API=0`、`NNCM_PRECOMPRESS=1`、`NNCM_SESSION_CACHE_MS=5000`、`NODE_OPTIONS=--max-old-space-size=320`、`UV_THREADPOOL_SIZE=6`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`jobs` `192m`（`PG_POOL_MAX=2`、`NODE_OPTIONS=--max-old-space-size=128`、`UV_THREADPOOL_SIZE=2`、`VIPS_CONCURRENCY=1`、`MALLOC_ARENA_MAX=2`、`/tmp/jobs.hb` 轻健康检查、`stop_grace_period: 15s`）、`collector` `256m`（`PG_POOL_MAX=4`、`NODE_OPTIONS=--max-old-space-size=160`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`caddy` `384m`（`GOMEMLIMIT=300MiB`）、`nncm_edge_cache` `32m`（RAM `tmpfs`）。
   - 保持低 `work_mem`（`6MB`）的原因：临时排序文件已在 Linux 页缓存中，耗时主要在大量 `text` UID 的 CPU 排序本身；调大全局 `work_mem` 几乎无提速，反而在并发查询时增加 OOM 风险。
 - **以后并发再上来时的正确改法**（不要盲目调大全局 `work_mem`）：
   1. 用 `GROUP BY` / 哈希去重替代单查询内的 `COUNT(DISTINCT CASE WHEN ...)` 全量排序；
   2. 将高频跨日/全天指标改成按分钟或按房间的增量汇总表（`rollup`），前端直接读预聚合结果；
   3. 注意 `docker-compose.yml` 中 `postgres` 的 `command: -c work_mem=6MB` 优先级高于 `ALTER SYSTEM`，如需调整参数需改 compose 文件并重建 `postgres` 容器。
 
-### 3. 排查参考命令
+### 3. 排查参考命令与在线增量迁移
 ```bash
 # 查看活跃慢查询与连接状态
 docker exec niuniu-postgres-1 psql -U niuniu -d niuniu -c "SELECT pid, state, round(extract(epoch from (now()-query_start))::numeric, 1) AS sec, left(query, 120) AS query FROM pg_stat_activity WHERE state != 'idle' AND pid <> pg_backend_pid();"
 # 查看各容器实时 CPU / 内存
 docker stats --no-stream
+# Phase 2 在线并发索引建表与 30 天逐日限速回填（先 --dry-run 核对，均使用 CONCURRENTLY + 3s lock_timeout）
+docker compose exec api node migrate-phase2.mjs --dry-run --backfill-days=30
+docker compose exec api node migrate-phase2.mjs --backfill-days=30 --yield-ms=200
+# Phase 3 声明式按日分区迁移（先 --plan 核对，再 --expand 回填，最后短锁 --swap 保留 7 天 legacy 回退表）
+docker compose exec api node migrate-phase3-partitions.mjs --plan
+docker compose exec api node migrate-phase3-partitions.mjs --expand --backfill-days=30 --yield-ms=200
+docker compose exec api node migrate-phase3-partitions.mjs --swap --legacy-tag=$(date +%Y%m%d)
 ```
+
+采集器在数据库持续故障或停机排空失败时，会将未落库付费礼物与核验弹幕原子写入 `${DATA_DIR}/collector-spill.wal`（上限 64 MiB）并在下次启动自动重放；每次心跳落库后同步更新 `/tmp/collector.hb` 供轻量健康检查使用；检测到 4 张时序表已切换为声明式分区（`relkind = 'p'`）后自动预建未来 3 天分区、按 `finalized_day` 水位 O(1) `DROP TABLE` 过期分区并每日冻结昨日封口分区。
 
 ## 第一期运行指标
 

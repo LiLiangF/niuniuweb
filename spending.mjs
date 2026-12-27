@@ -19,24 +19,55 @@ const num = (v) => (v == null ? 0 : Number(v) || 0);
 const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-let cachedCatalog = { path: '', mtimeMs: 0, compiled: null };
+/**
+ * 计算虎牙守护开通/续费/升级账单金额与数量：
+ * - openDays > 0 && openDays < 30：按天折算（如 7 天 / 15 天短期体验或活动守护），count = 1
+ * - openDays >= 30：按整月计费，months = Math.max(1, Math.floor(openDays / 30))
+ */
+export function calculateGuardBilling(unitFen, openDays) {
+  const unit = Math.max(0, Number(unitFen) || 0);
+  const days = Number(openDays) || 30;
+  if (days > 0 && days < 30) {
+    return { count: 1, amountFen: Math.round((unit * days) / 30) };
+  }
+  const months = Math.max(1, Math.floor(days / 30));
+  return { count: months, amountFen: unit * months };
+}
+
+const CATALOG_TTL_MS = 60_000;
+let cachedCatalog = { path: '', mtimeMs: 0, checkedAt: 0, compiled: null };
 
 export function loadLotteryCatalog(catalogPath = DEFAULT_CATALOG_PATH) {
+  const now = Date.now();
+  if (
+    cachedCatalog.compiled &&
+    cachedCatalog.path === catalogPath &&
+    now - cachedCatalog.checkedAt < CATALOG_TTL_MS
+  ) {
+    return cachedCatalog.compiled;
+  }
   let mtimeMs = 0;
   try {
     mtimeMs = fs.statSync(catalogPath).mtimeMs;
   } catch {
-    if (!cachedCatalog.compiled) cachedCatalog.compiled = compileCatalog({});
+    if (!cachedCatalog.compiled) {
+      cachedCatalog = { path: catalogPath, mtimeMs: 0, checkedAt: now, compiled: compileCatalog({}) };
+    } else if (cachedCatalog.path === catalogPath) {
+      cachedCatalog.checkedAt = now;
+    }
     return cachedCatalog.compiled;
   }
   if (cachedCatalog.compiled && cachedCatalog.path === catalogPath && cachedCatalog.mtimeMs === mtimeMs) {
+    cachedCatalog.checkedAt = now;
     return cachedCatalog.compiled;
   }
   try {
     const raw = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    cachedCatalog = { path: catalogPath, mtimeMs, compiled: compileCatalog(raw) };
+    cachedCatalog = { path: catalogPath, mtimeMs, checkedAt: now, compiled: compileCatalog(raw) };
   } catch {
-    if (!cachedCatalog.compiled) cachedCatalog.compiled = compileCatalog({});
+    if (!cachedCatalog.compiled) {
+      cachedCatalog = { path: catalogPath, mtimeMs: 0, checkedAt: now, compiled: compileCatalog({}) };
+    }
   }
   return cachedCatalog.compiled;
 }
@@ -88,7 +119,7 @@ function compileCatalog(raw) {
 
 function isAlwaysDirect(cat, itemId) {
   const id = Number(itemId) || 0;
-  if (id < 0) return true; // 守护 / 贵族开通续费（合成 item_id）
+  if (id < 0) return true; // 守护 / 贵族开通续费（合成 item_id；不参与盲盒门票自学习与未知活动兜底配对，仅显式配置为 companion_prize 时按对应活动归因）
   if (id >= 30000000) return true; // 主播定制专属直刷礼物
   return cat.directWhitelistIds.has(id);
 }
@@ -114,54 +145,64 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
 
   // 预扫描：基于虎牙系统派奖 pay_id 渠道码 "00" 动态识别未收录的新活动盲盒门票
   const autoTickets = new Map(); // itemId -> activityName
-  const byUR = new Map();
+  const byRoomUser = new Map(); // rid -> Map<uid, Row[]>
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (num(r.amount_fen) <= 0) continue;
     const uid = String(r.uid || '');
-    const rid = String(r.room_id || '');
     if (!uid) continue;
-    const k = `${uid}|${rid}`;
-    if (!byUR.has(k)) byUR.set(k, []);
-    byUR.get(k).push(r);
+    const rid = String(r.room_id || '');
+    let uMap = byRoomUser.get(rid);
+    if (!uMap) {
+      uMap = new Map();
+      byRoomUser.set(rid, uMap);
+    }
+    let arr = uMap.get(uid);
+    if (!arr) {
+      arr = [];
+      uMap.set(uid, arr);
+    }
+    arr.push(r);
   }
-  for (const arr of byUR.values()) {
-    arr.sort((a, b) => (num(a.ts) - num(b.ts)) || (num(a.id) - num(b.id)));
-    for (let i = 0; i < arr.length; i++) {
-      const a = arr[i];
-      const aId = num(a.item_id);
-      const aName = String(a.item_name || '').trim();
-      if (isAlwaysDirect(cat, aId)) continue;
-      if (isServerPrizePayId(a.pay_id)) continue;
-      if (cat.ticketById.has(aId) || cat.ticketByName.has(aName)) continue;
-      if (cat.exclById.has(aId) || cat.exclByName.has(aName)) continue;
-      if (cat.compById.has(aId) || cat.compByName.has(aName)) continue;
-      // 检查 [-300ms, +3500ms] 内是否有系统派发（code=00）的开奖礼物，且没有更近的已知门票抢占
-      let hasSysPrize = false;
-      let hasKnownTicketNearby = false;
-      for (let j = Math.max(0, i - 4); j < arr.length; j++) {
-        if (j === i) continue;
-        const b = arr[j];
-        const dt = num(b.ts) - num(a.ts);
-        if (dt > 3500) break;
-        if (dt < -300) continue;
-        const bId = num(b.item_id);
-        const bName = String(b.item_name || '').trim();
-        if (cat.ticketById.has(bId) || cat.ticketByName.has(bName)) {
-          hasKnownTicketNearby = true;
+  for (const uMap of byRoomUser.values()) {
+    for (const arr of uMap.values()) {
+      arr.sort((a, b) => (num(a.ts) - num(b.ts)) || (num(a.id) - num(b.id)));
+      for (let i = 0; i < arr.length; i++) {
+        const a = arr[i];
+        const aId = num(a.item_id);
+        const aName = String(a.item_name || '').trim();
+        if (isAlwaysDirect(cat, aId)) continue;
+        if (isServerPrizePayId(a.pay_id)) continue;
+        if (cat.ticketById.has(aId) || cat.ticketByName.has(aName)) continue;
+        if (cat.exclById.has(aId) || cat.exclByName.has(aName)) continue;
+        if (cat.compById.has(aId) || cat.compByName.has(aName)) continue;
+        // 检查 [-300ms, +3500ms] 内是否有系统派发（code=00）的开奖礼物，且没有更近的已知门票抢占
+        let hasSysPrize = false;
+        let hasKnownTicketNearby = false;
+        for (let j = Math.max(0, i - 4); j < arr.length; j++) {
+          if (j === i) continue;
+          const b = arr[j];
+          const dt = num(b.ts) - num(a.ts);
+          if (dt > 3500) break;
+          if (dt < -300) continue;
+          const bId = num(b.item_id);
+          const bName = String(b.item_name || '').trim();
+          if (cat.ticketById.has(bId) || cat.ticketByName.has(bName)) {
+            hasKnownTicketNearby = true;
+          }
+          if (bId !== aId && isServerPrizePayId(b.pay_id)) {
+            hasSysPrize = true;
+          }
         }
-        if (bId !== aId && isServerPrizePayId(b.pay_id)) {
-          hasSysPrize = true;
+        if (hasSysPrize && !hasKnownTicketNearby) {
+          if (!autoTickets.has(aId)) autoTickets.set(aId, aName || `活动盲盒#${aId}`);
         }
-      }
-      if (hasSysPrize && !hasKnownTicketNearby) {
-        if (!autoTickets.has(aId)) autoTickets.set(aId, aName || `活动盲盒#${aId}`);
       }
     }
   }
 
-  // 第一遍：找出全部门票事件（配置表 + 动态识别），按 uid|room_id 建时间索引，并建 pay_id -> activityId 映射
-  const ticketsByKey = new Map();
+  // 第一遍：找出全部门票事件（配置表 + 动态识别），按 room_id -> uid 建时间索引，并建 pay_id -> activityId 映射
+  const ticketsByRoomUser = new Map(); // rid -> Map<uid, Ticket[]>
   const ticketByPayId = new Map();
   const initialKind = new Array(rows.length);
 
@@ -176,11 +217,19 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     if (tAct) {
       initialKind[i] = { role: 'ticket', actId: tAct, actName: autoTickets.get(itemId) || '' };
       const uid = String(r.uid || '');
-      const rid = String(r.room_id || '');
       if (uid) {
-        const k = `${uid}|${rid}`;
-        if (!ticketsByKey.has(k)) ticketsByKey.set(k, []);
-        ticketsByKey.get(k).push({ ts: num(r.ts), actId: tAct, actName: autoTickets.get(itemId) || '' });
+        const rid = String(r.room_id || '');
+        let uMap = ticketsByRoomUser.get(rid);
+        if (!uMap) {
+          uMap = new Map();
+          ticketsByRoomUser.set(rid, uMap);
+        }
+        let arr = uMap.get(uid);
+        if (!arr) {
+          arr = [];
+          uMap.set(uid, arr);
+        }
+        arr.push({ ts: num(r.ts), actId: tAct, actName: autoTickets.get(itemId) || '' });
       }
       const pid = String(r.pay_id || '').trim();
       if (pid) ticketByPayId.set(pid, tAct);
@@ -196,14 +245,18 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     }
   }
 
-  // 对每个 uid|room 的门票时间数组排序以便二分查找
-  for (const arr of ticketsByKey.values()) {
-    arr.sort((a, b) => a.ts - b.ts);
+  // 对每个 room -> uid 的门票时间数组排序以便二分查找
+  for (const uMap of ticketsByRoomUser.values()) {
+    for (const arr of uMap.values()) {
+      arr.sort((a, b) => a.ts - b.ts);
+    }
   }
 
-  function findNearbyTicket(uid, rid, ts, maxWinMs, requiredActId) {
+  function findNearbyTicket(uid, rid, ts, maxWinMs, requiredActId, maxAfterMs = maxWinMs) {
     if (!uid) return null;
-    const arr = ticketsByKey.get(`${uid}|${rid}`);
+    const uMap = ticketsByRoomUser.get(rid);
+    if (!uMap) return null;
+    const arr = uMap.get(uid);
     if (!arr || !arr.length) return null;
     // 二分找第一个 >= ts - maxWinMs
     let lo = 0;
@@ -218,14 +271,13 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     let bestDist = Infinity;
     for (let j = lo; j < arr.length; j++) {
       const diff = arr[j].ts - ts;
-      if (diff > maxWinMs) break;
+      if (diff > maxAfterMs) break;
+      if (diff < -maxWinMs) continue;
       const dist = Math.abs(diff);
-      if (dist <= maxWinMs) {
-        if (!requiredActId || arr[j].actId === requiredActId) {
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestAct = arr[j].actId;
-          }
+      if (!requiredActId || arr[j].actId === requiredActId) {
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestAct = arr[j].actId;
         }
       }
     }
@@ -253,9 +305,11 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     }
     if (meta.role === 'companion_prize') {
       const samePayAct = pid ? ticketByPayId.get(pid) : null;
+      // 合成守护等高价值伴生奖品（item_id < 0）正常紧跟门票之后到达，仅容忍 ≤1s 乱序先到，避免先直充守护再抽磁铁被误归因
+      const maxAfterMs = num(r.item_id) < 0 ? Math.min(cat.windowMs, 1000) : cat.windowMs;
       const nearAct = samePayAct === meta.actId
         ? meta.actId
-        : findNearbyTicket(uid, rid, ts, cat.windowMs, meta.actId);
+        : findNearbyTicket(uid, rid, ts, cat.windowMs, meta.actId, maxAfterMs);
       if (nearAct) {
         out[i] = { row: r, kind: 'prize', activityId: nearAct, spendFen: 0, outputFen: fen };
       } else {
@@ -264,11 +318,23 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
       }
       continue;
     }
-    // 未知付费礼物：若非基础直刷白名单，且在系统派奖（code=00）或 ±1.5s 内同人同房有门票（或同 pay_id），自动归为该门票开奖产出
-    if (fen > 0 && !isAlwaysDirect(cat, r.item_id)) {
+    // 未知付费礼物：
+    // 1) 虎牙系统派奖（code=00）且 item_id > 0 时，即使命中直刷白名单（如糖果空投开出荧光棒 20206）也允许配对临近门票；
+    // 2) 非基础直刷白名单在 ±1.5s 内同人同房有门票（或同 pay_id）时，自动归为该门票开奖产出；
+    // 3) 手动非 "00" 白名单礼物及 item_id < 0 合成道具不进入未知兜底配对。
+    const itemId = num(r.item_id);
+    const serverPrize = isServerPrizePayId(pid);
+    if (fen > 0 && itemId > 0 && serverPrize) {
       const samePayAct = pid ? ticketByPayId.get(pid) : null;
-      const win = isServerPrizePayId(pid) ? cat.windowMs : cat.autoPairWindowMs;
-      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, win, null);
+      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, cat.windowMs, null, Math.min(cat.windowMs, 1000));
+      if (nearAct) {
+        const autoNm = nearAct.startsWith('auto:') ? (autoTickets.get(Number(nearAct.slice(5))) || '') : '';
+        out[i] = { row: r, kind: 'prize', activityId: nearAct, activityName: autoNm, spendFen: 0, outputFen: fen };
+        continue;
+      }
+    } else if (fen > 0 && !isAlwaysDirect(cat, itemId)) {
+      const samePayAct = pid ? ticketByPayId.get(pid) : null;
+      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, cat.autoPairWindowMs, null);
       if (nearAct) {
         const autoNm = nearAct.startsWith('auto:') ? (autoTickets.get(Number(nearAct.slice(5))) || '') : '';
         out[i] = { row: r, kind: 'prize', activityId: nearAct, activityName: autoNm, spendFen: 0, outputFen: fen };
@@ -303,12 +369,62 @@ export function computeRoomOutputMap(giftRows, catalogPath = DEFAULT_CATALOG_PAT
   return byRoom;
 }
 
+const REVENUE_SORTS = ['spend', 'output', 'profit', 'loss', 'roi_desc', 'roi_asc', 'count'];
+const PUBLIC_SORTS = ['roi_desc', 'roi_asc', 'count'];
+// 盲盒回报率排序门槛：门票投入 ≥ ¥50 优先参与 ROI 排行，避免 1 毛 / 1 块钱极小分母飙出数万% 失真霸榜
+const MIN_ROI_TICKET_YUAN = 50;
+const roiTier = (u) => {
+  if (u.roi_pct == null) return 0;
+  return u.ticket_spend >= MIN_ROI_TICKET_YUAN ? 2 : 1;
+};
+const CONSUMER_COMPARATORS = {
+  spend: (a, b) => (b._spendFen - a._spendFen) || (b._outputFen - a._outputFen),
+  output: (a, b) => (b._outputFen - a._outputFen) || (b._spendFen - a._spendFen),
+  profit: (a, b) => (b._pnlFen - a._pnlFen) || (b._outputFen - a._outputFen),
+  loss: (a, b) => (a._pnlFen - b._pnlFen) || (b._spendFen - a._spendFen),
+  roi_desc: (a, b) => {
+    const ta = roiTier(a);
+    const tb = roiTier(b);
+    if (ta !== tb) return tb - ta;
+    if (ta > 0) return (b.roi_pct - a.roi_pct) || (b.count - a.count);
+    return b.count - a.count;
+  },
+  roi_asc: (a, b) => {
+    const ta = roiTier(a);
+    const tb = roiTier(b);
+    if (ta !== tb) return tb - ta;
+    if (ta > 0) return (a.roi_pct - b.roi_pct) || (b.count - a.count);
+    return b.count - a.count;
+  },
+  count: (a, b) => (b.count - a.count) || ((b.roi_pct ?? -1) - (a.roi_pct ?? -1)),
+};
+
+function filterAttributedWindow(attributed, windowFrom, windowTo) {
+  const from = windowFrom == null ? NaN : Number(windowFrom);
+  const to = windowTo == null ? NaN : Number(windowTo);
+  const hasFrom = Number.isFinite(from) && from > 0;
+  const hasTo = Number.isFinite(to) && to > 0;
+  if (!hasFrom && !hasTo) return attributed;
+  return attributed.filter((a) => {
+    const ts = num(a.row.ts);
+    if (hasFrom && ts < from) return false;
+    if (hasTo && ts >= to) return false;
+    return true;
+  });
+}
+
 /**
  * 预聚合「大哥消费总榜」底表（与 sort/page/q 无关，可跨排序/分页/搜索共享缓存）。
+ * 可选 opts.windowFrom / opts.windowTo：先用含前向缓冲（如 6s 跨零点门票上下文）的全量行归因，
+ * 再过滤仅聚合 [windowFrom, windowTo) 窗口内的流水，防止跨零点开奖被误判为直刷或双算。
  */
 export function buildConsumersBase(giftRows, opts = {}) {
   const cat = loadLotteryCatalog(opts.catalogPath);
-  const attributed = attributeGifts(giftRows, opts.catalogPath);
+  const attributed = filterAttributedWindow(
+    attributeGifts(giftRows, opts.catalogPath),
+    opts.windowFrom,
+    opts.windowTo
+  );
   const nickMap = opts.roomNickMap || new Map();
 
   const byUser = new Map();
@@ -391,22 +507,45 @@ export function buildConsumersBase(giftRows, opts = {}) {
         _spendFen: u.spendFen,
         _outputFen: u.outputFen,
         _pnlFen: pnlFen,
+        _ticketFen: u.ticketFen,
+        _prizeFen: u.prizeFen,
       };
     });
 
   let luckiest = null;
   let unluckiest = null;
+  let luckiestRoi = null;
+  let unluckiestRoi = null;
+  const uidSet = new Set();
   for (const u of list) {
+    uidSet.add(u.uid);
     if (u._pnlFen > 0 && (!luckiest || u._pnlFen > luckiest._pnlFen)) luckiest = u;
     if (u._pnlFen < 0 && (!unluckiest || u._pnlFen < unluckiest._pnlFen)) unluckiest = u;
+    if (u.roi_pct != null) {
+      if (u.roi_pct > 100 && (!luckiestRoi || CONSUMER_COMPARATORS.roi_desc(u, luckiestRoi) < 0)) {
+        luckiestRoi = u;
+      } else if (u.roi_pct < 100 && (!unluckiestRoi || CONSUMER_COMPARATORS.roi_asc(u, unluckiestRoi) < 0)) {
+        unluckiestRoi = u;
+      }
+    }
+  }
+  const sortedBy = {};
+  for (const key of REVENUE_SORTS) {
+    sortedBy[key] = list.slice().sort(CONSUMER_COMPARATORS[key]);
   }
   const strip = (u) => {
     if (!u) return null;
-    const { _spendFen, _outputFen, _pnlFen, _nickLower, _uidLower, ...clean } = u;
+    const { _spendFen, _outputFen, _pnlFen, _ticketFen, _prizeFen, _nickLower, _uidLower, ...clean } = u;
     return clean;
   };
   return {
     list,
+    sortedBy,
+    _uidSet: uidSet,
+    _luckiestRaw: luckiest,
+    _unluckiestRaw: unluckiest,
+    _luckiestRoiRaw: luckiestRoi,
+    _unluckiestRoiRaw: unluckiestRoi,
     summary: {
       total_spend: round2(totalSpendFen / 100),
       total_output: round2(totalOutputFen / 100),
@@ -443,76 +582,108 @@ export function sliceConsumersBase(base, opts = {}) {
   const selfHuyaUid = String(opts.selfHuyaUid || '').trim();
   const memberPrivacyMap = opts.memberPrivacyMap instanceof Map ? opts.memberPrivacyMap : null;
   const hidden = opts.hiddenUids && opts.hiddenUids.size ? opts.hiddenUids : null;
+  const filterHidden = Boolean(!isSuperAdmin && hidden);
   const q = String(opts.q || '').trim().toLowerCase();
 
-  // 1. hidden_uids 优先级：非超管始终剔除；超管保留并附带 is_hidden 标记
-  const visibleBase = (!isSuperAdmin && hidden)
-    ? base.list.filter((u) => !hidden.has(u.uid))
-    : base.list;
-
-  // 2. 搜索过滤：非超管仅匹配自己或 public 用户（UID 仅当 public && profile_public 时可搜）
-  let list = q
-    ? visibleBase.filter((u) => {
-        if (isSuperAdmin) {
-          return u._nickLower.includes(q) || u._uidLower.includes(q);
-        }
-        const isSelf = Boolean(selfHuyaUid && u.uid === selfHuyaUid);
-        if (isSelf) {
-          return u._nickLower.includes(q) || u._uidLower.includes(q);
-        }
-        const pref = memberPrivacyMap ? memberPrivacyMap.get(u.uid) : null;
-        if (!pref || pref.leaderboard_visibility !== 'public') {
-          return false;
-        }
-        if (u._nickLower.includes(q)) return true;
-        if (pref.profile_public && u._uidLower.includes(q)) return true;
-        return false;
-      })
-    : visibleBase.slice();
-
-  // 3. 排序：无收入权限时（方案 A）强制收敛到 roi_desc / roi_asc / count
+  // 1. 排序键：无收入权限时（方案 A）强制收敛到 roi_desc / roi_asc / count
   const requestedSort = String(opts.sort || '').trim();
-  const revenueSorts = ['spend', 'output', 'profit', 'loss', 'roi_desc', 'roi_asc', 'count'];
-  const publicSorts = ['roi_desc', 'roi_asc', 'count'];
   const effectiveSort = effectiveCanSeeRevenue
-    ? (revenueSorts.includes(requestedSort) ? requestedSort : 'spend')
-    : (publicSorts.includes(requestedSort) ? requestedSort : 'roi_desc');
+    ? (REVENUE_SORTS.includes(requestedSort) ? requestedSort : 'spend')
+    : (PUBLIC_SORTS.includes(requestedSort) ? requestedSort : 'roi_desc');
 
-  // 盲盒回报率排序门槛：门票投入 ≥ ¥50 优先参与 ROI 排行，避免 1 毛 / 1 块钱极小分母飙出数万% 失真霸榜
-  const MIN_ROI_TICKET_YUAN = 50;
-  const roiTier = (u) => {
-    if (u.roi_pct == null) return 0;
-    return u.ticket_spend >= MIN_ROI_TICKET_YUAN ? 2 : 1;
-  };
-  const sortRoiDesc = (a, b) => {
-    const ta = roiTier(a);
-    const tb = roiTier(b);
-    if (ta !== tb) return tb - ta;
-    if (ta > 0) return (b.roi_pct - a.roi_pct) || (b.count - a.count);
-    return b.count - a.count;
-  };
-  const sortRoiAsc = (a, b) => {
-    const ta = roiTier(a);
-    const tb = roiTier(b);
-    if (ta !== tb) return tb - ta;
-    if (ta > 0) return (a.roi_pct - b.roi_pct) || (b.count - a.count);
-    return b.count - a.count;
-  };
+  const preSorted = base.sortedBy && Array.isArray(base.sortedBy[effectiveSort])
+    ? base.sortedBy[effectiveSort]
+    : null;
 
-  if (effectiveSort === 'output') {
-    list.sort((a, b) => (b._outputFen - a._outputFen) || (b._spendFen - a._spendFen));
-  } else if (effectiveSort === 'profit') {
-    list.sort((a, b) => (b._pnlFen - a._pnlFen) || (b._outputFen - a._outputFen));
-  } else if (effectiveSort === 'loss') {
-    list.sort((a, b) => (a._pnlFen - b._pnlFen) || (b._spendFen - a._spendFen));
-  } else if (effectiveSort === 'roi_desc') {
-    list.sort(sortRoiDesc);
-  } else if (effectiveSort === 'roi_asc') {
-    list.sort(sortRoiAsc);
-  } else if (effectiveSort === 'count') {
-    list.sort((a, b) => (b.count - a.count) || ((b.roi_pct ?? -1) - (a.roi_pct ?? -1)));
+  // 2. 分页参数 + O(pageSize) 切片（非搜索且命中预排序时避免克隆与全量排序）
+  const pageSize = Math.max(1, Math.min(100, Number(opts.pageSize) || 50));
+  let visibleCount = base.list.length;
+  let total = 0;
+  let totalPages = 1;
+  let page = 1;
+  let startIdx = 0;
+  let pageRows = [];
+
+  if (preSorted && !q) {
+    if (!filterHidden) {
+      total = preSorted.length;
+      visibleCount = total;
+      totalPages = Math.max(1, Math.ceil(total / pageSize));
+      page = Math.max(1, Math.min(totalPages, Number(opts.page) || 1));
+      startIdx = (page - 1) * pageSize;
+      pageRows = preSorted.slice(startIdx, startIdx + pageSize);
+    } else {
+      let hiddenInBase = 0;
+      if (base._uidSet instanceof Set) {
+        for (const h of hidden) {
+          if (base._uidSet.has(h)) hiddenInBase += 1;
+        }
+      } else {
+        for (let i = 0; i < base.list.length; i++) {
+          if (hidden.has(base.list[i].uid)) hiddenInBase += 1;
+        }
+      }
+      total = Math.max(0, preSorted.length - hiddenInBase);
+      visibleCount = total;
+      totalPages = Math.max(1, Math.ceil(total / pageSize));
+      page = Math.max(1, Math.min(totalPages, Number(opts.page) || 1));
+      startIdx = (page - 1) * pageSize;
+      const endIdx = startIdx + pageSize;
+      let seen = 0;
+      for (let i = 0; i < preSorted.length && seen < endIdx; i++) {
+        const u = preSorted[i];
+        if (hidden.has(u.uid)) continue;
+        if (seen >= startIdx) pageRows.push(u);
+        seen += 1;
+      }
+    }
   } else {
-    list.sort((a, b) => (b._spendFen - a._spendFen) || (b._outputFen - a._outputFen));
+    const matchesSearch = (u) => {
+      if (isSuperAdmin) {
+        return u._nickLower.includes(q) || u._uidLower.includes(q);
+      }
+      const isSelf = Boolean(selfHuyaUid && u.uid === selfHuyaUid);
+      if (isSelf) {
+        return u._nickLower.includes(q) || u._uidLower.includes(q);
+      }
+      const pref = memberPrivacyMap ? memberPrivacyMap.get(u.uid) : null;
+      if (!pref || pref.leaderboard_visibility !== 'public') {
+        return false;
+      }
+      if (u._nickLower.includes(q)) return true;
+      if (pref.profile_public && u._uidLower.includes(q)) return true;
+      return false;
+    };
+
+    if (filterHidden) {
+      let hiddenInBase = 0;
+      if (base._uidSet instanceof Set) {
+        for (const h of hidden) {
+          if (base._uidSet.has(h)) hiddenInBase += 1;
+        }
+      } else {
+        for (let i = 0; i < base.list.length; i++) {
+          if (hidden.has(base.list[i].uid)) hiddenInBase += 1;
+        }
+      }
+      visibleCount = Math.max(0, base.list.length - hiddenInBase);
+    }
+
+    let list;
+    if (preSorted) {
+      // q 非空但已有预排序数组：直接过滤即可保持与先过滤后稳定排序完全一致
+      list = preSorted.filter((u) => (!filterHidden || !hidden.has(u.uid)) && matchesSearch(u));
+    } else {
+      const visibleBase = filterHidden ? base.list.filter((u) => !hidden.has(u.uid)) : base.list;
+      list = q ? visibleBase.filter(matchesSearch) : visibleBase.slice();
+      list.sort(CONSUMER_COMPARATORS[effectiveSort] || CONSUMER_COMPARATORS.spend);
+    }
+
+    total = list.length;
+    totalPages = Math.max(1, Math.ceil(total / pageSize));
+    page = Math.max(1, Math.min(totalPages, Number(opts.page) || 1));
+    startIdx = (page - 1) * pageSize;
+    pageRows = list.slice(startIdx, startIdx + pageSize);
   }
 
   // 4 & 5. 6 态隐私投影 + 方案 A 金额脱敏
@@ -560,14 +731,13 @@ export function sliceConsumersBase(base, opts = {}) {
         verified: false,
       };
     } else if (pref.leaderboard_visibility === 'masked') {
-      const clickable = Boolean(pref.profile_public);
       identity = {
-        uid: clickable ? u.uid : null,
+        uid: null,
         uid_masked: null,
         nick: maskConsumerNick(u.nick),
         avatar: '',
         anonymous: false,
-        clickable,
+        clickable: false,
         is_self: false,
         verified: true,
       };
@@ -626,18 +796,117 @@ export function sliceConsumersBase(base, opts = {}) {
     };
   };
 
-  // 6. 从 visibleBase 统一按真实净盈亏重算 luckiest / unluckiest（游客视图经 projectRow 投影后仅展示匿名与回报率，不暴露 ¥ 金额）
+  // 6. 复用预计算 luckiest / unluckiest（仅当 #1 本身被 hidden 且非超管时才回退重扫）
+  // - 有收入权限时按真实净盈亏 _pnlFen 取最大/最小；
+  // - 游客视图（金额隐藏）与 roi_desc / roi_asc 保持同一 ¥50 门槛优先级（优先 tier 2，其次 tier 1，tie-break count）。
   let luckiest = null;
   let unluckiest = null;
-  for (const u of visibleBase) {
-    if (u._pnlFen > 0 && (!luckiest || u._pnlFen > luckiest._pnlFen)) luckiest = u;
-    if (u._pnlFen < 0 && (!unluckiest || u._pnlFen < unluckiest._pnlFen)) unluckiest = u;
+  if (effectiveCanSeeRevenue) {
+    const hasPrecomputedAwards = Object.prototype.hasOwnProperty.call(base, '_luckiestRaw')
+      && Object.prototype.hasOwnProperty.call(base, '_unluckiestRaw');
+    if (hasPrecomputedAwards && !filterHidden) {
+      luckiest = base._luckiestRaw;
+      unluckiest = base._unluckiestRaw;
+    } else {
+      const canReuseLuckiest = hasPrecomputedAwards && (!base._luckiestRaw || !hidden.has(base._luckiestRaw.uid));
+      const canReuseUnluckiest = hasPrecomputedAwards && (!base._unluckiestRaw || !hidden.has(base._unluckiestRaw.uid));
+      if (canReuseLuckiest) luckiest = base._luckiestRaw;
+      if (canReuseUnluckiest) unluckiest = base._unluckiestRaw;
+      if (!canReuseLuckiest || !canReuseUnluckiest) {
+        for (let i = 0; i < base.list.length; i++) {
+          const u = base.list[i];
+          if (filterHidden && hidden.has(u.uid)) continue;
+          if (!canReuseLuckiest && u._pnlFen > 0 && (!luckiest || u._pnlFen > luckiest._pnlFen)) luckiest = u;
+          if (!canReuseUnluckiest && u._pnlFen < 0 && (!unluckiest || u._pnlFen < unluckiest._pnlFen)) unluckiest = u;
+        }
+      }
+    }
+  } else {
+    const hasPrecomputedRoiAwards = Object.prototype.hasOwnProperty.call(base, '_luckiestRoiRaw')
+      && Object.prototype.hasOwnProperty.call(base, '_unluckiestRoiRaw');
+    if (hasPrecomputedRoiAwards && !filterHidden) {
+      luckiest = base._luckiestRoiRaw;
+      unluckiest = base._unluckiestRoiRaw;
+    } else {
+      const canReuseLuckiest = hasPrecomputedRoiAwards && (!base._luckiestRoiRaw || !hidden.has(base._luckiestRoiRaw.uid));
+      const canReuseUnluckiest = hasPrecomputedRoiAwards && (!base._unluckiestRoiRaw || !hidden.has(base._unluckiestRoiRaw.uid));
+      if (canReuseLuckiest) luckiest = base._luckiestRoiRaw;
+      if (canReuseUnluckiest) unluckiest = base._unluckiestRoiRaw;
+      if (!canReuseLuckiest) {
+        const roiDescArr = base.sortedBy && Array.isArray(base.sortedBy.roi_desc) ? base.sortedBy.roi_desc : null;
+        if (roiDescArr) {
+          for (let i = 0; i < roiDescArr.length; i++) {
+            const u = roiDescArr[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct > 100) {
+              luckiest = u;
+              break;
+            }
+          }
+        } else {
+          for (let i = 0; i < base.list.length; i++) {
+            const u = base.list[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct > 100 && (!luckiest || CONSUMER_COMPARATORS.roi_desc(u, luckiest) < 0)) {
+              luckiest = u;
+            }
+          }
+        }
+      }
+      if (!canReuseUnluckiest) {
+        const roiAscArr = base.sortedBy && Array.isArray(base.sortedBy.roi_asc) ? base.sortedBy.roi_asc : null;
+        if (roiAscArr) {
+          for (let i = 0; i < roiAscArr.length; i++) {
+            const u = roiAscArr[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct < 100) {
+              unluckiest = u;
+              break;
+            }
+          }
+        } else {
+          for (let i = 0; i < base.list.length; i++) {
+            const u = base.list[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct < 100 && (!unluckiest || CONSUMER_COMPARATORS.roi_asc(u, unluckiest) < 0)) {
+              unluckiest = u;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const hiddenFiltered = Boolean(filterHidden && visibleCount < base.list.length);
+  let visibleTotals = null;
+  if (hiddenFiltered) {
+    let spendFen = 0;
+    let outputFen = 0;
+    let ticketFen = 0;
+    let prizeFen = 0;
+    for (let i = 0; i < base.list.length; i++) {
+      const u = base.list[i];
+      if (hidden.has(u.uid)) continue;
+      spendFen += u._spendFen != null ? u._spendFen : Math.round(num(u.spend) * 100);
+      outputFen += u._outputFen != null ? u._outputFen : Math.round(num(u.output) * 100);
+      ticketFen += u._ticketFen != null ? u._ticketFen : Math.round(num(u.ticket_spend) * 100);
+      prizeFen += u._prizeFen != null ? u._prizeFen : Math.round(num(u.prize_output) * 100);
+    }
+    visibleTotals = {
+      total_spend: round2(spendFen / 100),
+      total_output: round2(outputFen / 100),
+      total_pnl: round2((outputFen - spendFen) / 100),
+      ticket_spend: round2(ticketFen / 100),
+      prize_output: round2(prizeFen / 100),
+      overall_roi_pct: ticketFen > 0 ? round1((prizeFen / ticketFen) * 100) : null,
+    };
   }
 
   const summary = effectiveCanSeeRevenue
     ? {
         ...base.summary,
-        spender_count: (!isSuperAdmin && hidden) ? visibleBase.length : base.summary.spender_count,
+        ...(visibleTotals || {}),
+        spender_count: filterHidden ? visibleCount : base.summary.spender_count,
         luckiest: projectRow(luckiest, null, true),
         unluckiest: projectRow(unluckiest, null, true),
       }
@@ -647,18 +916,13 @@ export function sliceConsumersBase(base, opts = {}) {
         total_pnl: null,
         ticket_spend: null,
         prize_output: null,
-        overall_roi_pct: base.summary.overall_roi_pct,
-        spender_count: visibleBase.length,
+        overall_roi_pct: visibleTotals ? visibleTotals.overall_roi_pct : base.summary.overall_roi_pct,
+        spender_count: visibleCount,
         luckiest: projectRow(luckiest, null, true),
         unluckiest: projectRow(unluckiest, null, true),
       };
 
-  const total = list.length;
-  const pageSize = Math.max(1, Math.min(100, Number(opts.pageSize) || 50));
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.max(1, Math.min(totalPages, Number(opts.page) || 1));
-  const startIdx = (page - 1) * pageSize;
-  const items = list.slice(startIdx, startIdx + pageSize).map((u, idx) => projectRow(u, startIdx + idx + 1, false));
+  const items = pageRows.map((u, idx) => projectRow(u, startIdx + idx + 1, false));
 
   return {
     revenue_hidden: !effectiveCanSeeRevenue,
@@ -687,7 +951,11 @@ export function aggregateConsumers(giftRows, opts = {}) {
  */
 export function aggregateConsumerDetail(giftRows, opts = {}) {
   const cat = loadLotteryCatalog(opts.catalogPath);
-  const attributed = attributeGifts(giftRows, opts.catalogPath);
+  const attributed = filterAttributedWindow(
+    attributeGifts(giftRows, opts.catalogPath),
+    opts.windowFrom,
+    opts.windowTo
+  );
   const roomInfoMap = opts.roomInfoMap || new Map();
 
   let totalSpendFen = 0;
@@ -742,14 +1010,14 @@ export function aggregateConsumerDetail(giftRows, opts = {}) {
     rm.count += 1;
 
     if (a.spendFen > 0) {
-      const k = `${itemId}:${itemName}`;
+      const k = `${itemId}:${itemName}:${a.kind}`;
       const prev = rm.spendItems.get(k) || { item_id: itemId, item_name: itemName, count: 0, fen: 0, kind: a.kind };
       prev.count += cnt;
       prev.fen += a.spendFen;
       rm.spendItems.set(k, prev);
     }
     if (a.outputFen > 0) {
-      const k = `${itemId}:${itemName}`;
+      const k = `${itemId}:${itemName}:${a.kind}`;
       const prev = rm.outputItems.get(k) || { item_id: itemId, item_name: itemName, count: 0, fen: 0, kind: a.kind };
       prev.count += cnt;
       prev.fen += a.outputFen;

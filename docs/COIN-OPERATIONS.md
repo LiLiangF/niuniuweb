@@ -4,9 +4,10 @@
 
 - 会员钱包：余额、累计获得、累计使用、最近 50 笔流水。
 - 每日签到：北京时间每日刷新，每日 5 牛币；使用账本唯一 reference_key 防重复领取。
-- 考试奖励：服务端判分后发放；同一考试 attempt 完成后重复提交返回原结果，不重复领奖。
-- 虚拟商城：20 款装扮覆盖称号（`title`）、头像框（`frame`）、昵称样式（`nickname`）、纪念勋章（`badge`）4 个类别，支持免费试穿；服务端校验余额并在事务中扣币、记流水、写入收藏。
-- 装备管理：仅可装备已拥有物品，同一类别切换装备。
+- 考试奖励：服务端判分后发放；同一考试 attempt 完成后重复提交返回原结果，不重复领奖。通关同时在同一数据库事务内幂等解锁对应等级考试纪念勋章（`badge-cert-calf` / `satellite` / `planet` / `star` / `graduate`），并在提交响应返回 `unlocked_badge`。
+- 虚拟商城：20 款商城装扮（`obtain_type: 'shop'`）覆盖称号（`title`）、头像框（`frame`）、昵称样式（`nickname`）、纪念勋章（`badge`）4 个类别，支持免费试穿；服务端校验余额并在事务中扣币、记流水、写入收藏。另有 5 款考试解锁纪念勋章（`obtain_type: 'exam'`，`price: 0`）随商城 `exam_badges` 展示为「考试解锁」，不可用牛币兑换（`POST /api/member/shop/redeem` 返回 400 且不扣币），历史已通过考试的会员访问商城或居民档案时自动幂等补发。
+- 装备管理：仅可装备已拥有物品（含已解锁的考试纪念勋章），同一类别切换装备。
+- 居民身份证卡片：`/wallet` 与 `/data#/me` 展示居民编号（`NN-xxxxxx`）、主星星球、最高认证等级与已解锁勋章，并支持浏览器端 Canvas 2D 导出 PNG 居民身份证（同源 `/api/avatar` 加载头像并自动降级为首字圆标，零服务端渲染）。
 - 公开排行榜：只展示会员主动选择的 public / masked；anonymous 不进入排行榜。masked 仅显示首字加星号。排行榜接口每 IP 每分钟最多 60 次。会员在 `/data#/me` 的“我的数据账本 & 隐私”中设置；按现有隐私规则，需先绑定虎牙账号。
 - 管理员运营：总站长查看全站钱包汇总、余额前十和最近流水；可按会员 ID 发放或扣除牛币。
 
@@ -34,6 +35,8 @@
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
+| GET | `/api/member/resident-profile` | 居民身份证聚合档案（含主星、最高认证与自动补发考试勋章） |
+| POST | `/api/member/resident-profile` | 更新会员主星星球偏好并立即失效会话缓存 |
 | GET | `/api/member/wallet` | 当前会员钱包与流水 |
 | POST | `/api/member/wallet/checkin` | 每日签到 |
 | GET | `/api/member/shop` | 商城目录与个人收藏 |
@@ -72,7 +75,7 @@
 
 ## 考试中心内测与私有题库配置
 
-1. 在部署环境（`deploy/.env`，不入库）设置 `NNCM_EXAM_BETA_PASSWORD` 为前四级密码，另设置 `NNCM_GRAD_EXAM_BETA_PASSWORD` 为研究生专用密码；两者独立，均不可入库。对应密码未配置时该考试拒绝访问。
+1. 在部署环境（`deploy/.env`，不入库）中，`NNCM_EXAM_BETA_PASSWORD` 为前四级可选内测密码（留空即面向已登录水友免密码开放，填写则开启密码门禁）；`NNCM_GRAD_EXAM_BETA_PASSWORD` 为第五阶研究生专用内测密码（必填且与前四级严格隔离，未配置时研究生考试保持待开放并拒绝访问）。两者均不可入库。
 2. 将私下交付的 4.3 版（200 道、蛋牛各 100 道）居民认证题库 JSON 放到 `${DATA_DIR}/exam-private/exam-bank.json`（容器内默认挂载为 `/data/exam-private/exam-bank.json`，由 `NNCM_EXAM_BANK_PATH` 指定），确保服务进程可读（Compose 容器以 `node` 用户运行），严禁放入 `public/`、`stars/`、`uploads/` 或 Git 仓库。非 Compose 部署请用 `NNCM_EXAM_BANK_PATH` 指定应用根目录之外的绝对路径。
 3. 按运维手册重新创建 `api` 容器以加载新环境变量。开始/继续考试、提交与历史错题回顾均须验证密码，答题过程中无需重复输入。内测门禁仅防未授权直接获取试题，不能阻止已获授权用户转发截图。
 4. 常规自检命令（默认使用 `test/exam-fixture.mjs` 合成题库，不依赖生产私密题库）：

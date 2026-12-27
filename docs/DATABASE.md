@@ -8,17 +8,18 @@
 
 | 领域 | 现有表 | 归属与约束 |
 | --- | --- | --- |
-| 会员 | `member_users`、`member_sessions`、`member_huya_codes` | 服务端会话决定身份，绑定码、会话和密码资料不公开 |
+| 会员 | `member_users`、`member_sessions`、`member_huya_codes` | 服务端会话决定身份，绑定码、会话和密码资料不公开；`member_users.home_star_slug` 记录可选主星星球（默认 `''`），居民编号 `NN-xxxxxx` 由 `id` 确定性派生 |
 | 管理与审计 | `admin_users`、`admin_sessions`、`audit_logs`、`banned_ips`、`hidden_uids` | 与会员权限分离，检查站点授权、封禁及隐私策略 |
 | 主播与投稿 | `star_profiles`、`wall_notes`、`memes`、`clips`、`gallery_items`、`bili_blocked`、`bili_watch_ups`、`daily_songs` | 使用站点标识和已有状态机制，公共查询必须遵守审核结果；`bili_watch_ups` 仅由总站长配置定点 B 站 UP 主白名单，`clips.up_mid` 标记定点采集来源 |
-| 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots` | 分清会员、站点、周期及重复提交的业务键 |
+| 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots`、`xiaowei_saves` | 分清会员、站点、周期及重复提交的业务键 |
 | 鲤鱼炫鱼塘天气 | `liyuxuan_weather_consents` | 仅记录开启同步的会员编号，关闭时删除，注销会员时级联删除 |
 | 了了小课堂 | `liaoliao_guides`、`liaoliao_guide_editors` | 既有例外，建表与权限逻辑见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)，新功能不要照搬请求期建表 |
 | 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts` | 余额、流水与奖励需要一致的事务和防重语义 |
 | 每日答题 | `member_daily_quiz_questions`、`member_daily_quiz_answers`、`member_quiz_scores` | 作答记录按 `(actor_key, day_key)` 唯一，区分游客记录与会员奖励 |
 | 乔乔 ihu考试 | `member_quiz_test_rounds` | 一轮一行，`round_key` 唯一；`actor_key` 为登录会员 `m:<member_id>`（仅登录会员可参加，游客不写库），仅 `status = 'completed'` 且 `member_id` 非空的轮次进入排行榜；`seed` 派生题目与选项顺序，服务端判题并记录答对数与用时 |
-| 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`meta` | `users` 是采集侧资料，不能当作会员账号。改表同步评估采集、汇总、清理、读接口 |
+| 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`room_minute_stats`、`daily_room_user_stats`、`rollup_watermarks`、`sliding_window_snapshots`、`daily_digest_snapshots`、`meta` | `users` 是采集侧资料，不能当作会员账号。`room_minute_stats`（1 分钟粒度）、`daily_room_user_stats`（日-房-用户精确去重与消费）、`rollup_watermarks`（增量水位与 `finalized_day`）、`sliding_window_snapshots`（7d/30d 5 分钟精确滑动快照）与 `daily_digest_snapshots`（已封口自然日永久晚报原始快照，不含静态 `clips`）为增量读模型；`chats`/`gifts`/`online_samples`/`exp_samples` 支持经 `migrate-phase3-partitions.mjs` 切换为按北京时间声明式日分区（`collector.mjs` 自动检测 `relkind = 'p'` 并切换 O(1) `DROP TABLE` 清理与冻结） |
 | 访问与贡献 | `site_visitors`、`site_daily_visits`、`community_contributors` | 保护访问标识、隐藏信息和人工维护字段 |
+| 后台异步任务 | `media_jobs` | 持久化图片派生转码队列（`filename` 唯一，`status` 为 `pending`/`processing`/`retry`/`done`/`failed`，失败上限 2 次隔离毒丸），由独立 `jobs` 容器消费 |
 
 ## 改表时要交付什么
 
@@ -40,3 +41,9 @@
 | [2026-12-22 定点 UP 主采集与后台 V2](changes/2026-12-22-bili-watch-ups-and-admin-v2.md) | 新增 `bili_watch_ups` 表、`clips.up_mid` 列与 3 个轻量索引；已执行幂等回填 `backfill-clip-bvid.mjs` | 已执行（`main` `55fad22` / 镜像 `v20261222-admin-bili-55fad22`） |
 | [2026-12-22 乔乔 ihu考试轮次表](changes/2026-12-22-qiaoqiao-ihu-exam.md) | 新增 `member_quiz_test_rounds` 表与 3 个索引 | 拟议（`fix/qiaoqiao-ihu-exam`） |
 | [2026-12-23 鲤鱼炫鱼塘天气授权](changes/2026-12-23-liyuxuan-weather.md) | 新增 `liyuxuan_weather_consents` 表，按会员编号保存开关 | 拟议（[PR #91](https://github.com/Soonkeira/niuniuweb/pull/91)） |
+| [2026-12-25 小唯站会员云存档](changes/2026-12-25-xiaowei-cloud-save.md) | 新增 `xiaowei_saves` 表，按会员编号保存签到护照、69 款小卡、豆奶便利店与秘密发现册进度 | 拟议（`feat/xiaowei-cloud-save-api`） |
+| [2026-12-25 媒体派生持久化任务队列表](changes/2026-12-25-media-jobs-queue.md) | 新增 `media_jobs` 表与部分索引 `idx_media_jobs_pending`，支撑独立 `jobs` 容器异步转码 | 拟议（`perf/phase-1-edge-cache-isolation`） |
+| [2026-12-25 Phase 2 增量 Rollup 与在线并发索引迁移](changes/2026-12-25-phase2-pg-rollups.md) | 新增 4 张增量聚合/快照表、14 个轻量索引，提供独立并发迁移器 `migrate-phase2.mjs` 清理冗余 `chats` 全量索引并收缩全表 GIN | 拟议（`perf/phase-2-pg-rollups-collector-v2`） |
+| [2026-12-25 Phase 3 声明式按日分区与 O(1) 清理](changes/2026-12-25-phase3-daily-partitions.md) | 为 `chats`、`gifts`、`online_samples`、`exp_samples` 提供在线 `expand -> backfill -> swap -> rollback-swap` 声明式日分区迁移工具 `migrate-phase3-partitions.mjs`，`collector.mjs` 自动切换 O(1) `DROP TABLE` 清理与 `VACUUM (FREEZE, ANALYZE)` | 拟议（`perf/phase-3-partitions-frontend-compiler`） |
+| [2026-12-27 每日晚报永久记忆快照表与切片索引](changes/2026-12-27-daily-digest-snapshots.md) | 新增 `daily_digest_snapshots` 表保存已封口自然日完整晚报快照，并在 `clips` 上新增 `idx_clips_approved_effective_ts` 部分函数索引 | 拟议（`feat/daily-memory-snapshots`） |
+| [2026-12-27 居民身份证主星字段与考试纪念勋章扩展](changes/2026-12-27-resident-identity.md) | `member_users` 新增兼容列 `home_star_slug TEXT NOT NULL DEFAULT ''`，复用 `member_cosmetics` 承载 5 枚考试解锁纪念勋章 | 拟议（`feat/resident-identity-card`） |

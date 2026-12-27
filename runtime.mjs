@@ -1,3 +1,5 @@
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+
 // Fixed labels only. Never pass a URL, SQL text, cache key or a user id as a metric name.
 const windowStats = new Map();
 const slow = new Set();
@@ -29,8 +31,84 @@ export function drainMetrics() {
   return result;
 }
 
-export function startMetrics(service, log) {
-  return setInterval(() => log('[runtime] ' + JSON.stringify({ service, metrics:drainMetrics() })), 60000).unref();
+let elHistogram = null;
+let lastElSnapshot = null;
+let activeMetricsTimer = null;
+
+function roundMs2(ns) {
+  if (!Number.isFinite(ns) || ns < 0) return 0;
+  return Math.round((ns / 1e6) * 100) / 100;
+}
+
+function readHistogramSnapshot(h) {
+  if (!h || !h.count) return null;
+  return {
+    min_ms: roundMs2(h.min),
+    mean_ms: roundMs2(h.mean),
+    p50_ms: roundMs2(h.percentile(50)),
+    p95_ms: roundMs2(h.percentile(95)),
+    p99_ms: roundMs2(h.percentile(99)),
+    max_ms: roundMs2(h.max),
+    samples: h.count,
+  };
+}
+
+export function getEventLoopSnapshot() {
+  const live = readHistogramSnapshot(elHistogram);
+  if (live) return { ...live, enabled: true };
+  if (lastElSnapshot) return { ...lastElSnapshot, enabled: Boolean(elHistogram) };
+  return {
+    min_ms: 0,
+    mean_ms: 0,
+    p50_ms: 0,
+    p95_ms: 0,
+    p99_ms: 0,
+    max_ms: 0,
+    samples: 0,
+    enabled: Boolean(elHistogram),
+  };
+}
+
+export function stopMetrics(timer = activeMetricsTimer) {
+  if (timer && typeof timer.stop === 'function') {
+    timer.stop();
+    return;
+  }
+  if (timer) clearInterval(timer);
+  if (elHistogram) {
+    try { elHistogram.disable(); } catch {}
+    elHistogram = null;
+  }
+  if (timer === activeMetricsTimer) activeMetricsTimer = null;
+}
+
+export function startMetrics(service, log, intervalMs = 60000) {
+  if (elHistogram) {
+    try { elHistogram.disable(); } catch {}
+    elHistogram = null;
+  }
+  const histogram = monitorEventLoopDelay({ resolution: 20 });
+  histogram.enable();
+  elHistogram = histogram;
+  const timer = setInterval(() => {
+    const snap = readHistogramSnapshot(histogram);
+    if (snap) {
+      lastElSnapshot = { ...snap, sampledAt: Date.now() };
+      observe('event_loop.p99', snap.p99_ms);
+    }
+    histogram.reset();
+    log('[runtime] ' + JSON.stringify({ service, metrics: drainMetrics() }));
+  }, intervalMs).unref();
+  const stop = () => {
+    clearInterval(timer);
+    try { histogram.disable(); } catch {}
+    if (elHistogram === histogram) elHistogram = null;
+    if (activeMetricsTimer === timer) activeMetricsTimer = null;
+  };
+  timer.stop = stop;
+  timer[Symbol.dispose] = stop;
+  activeMetricsTimer = timer;
+  return timer;
 }
 
 const routes = new Set(('overview highlights highlights/replay health attendance digest pk consumers group/gifters users chats/search member/ledger cosmos/home cosmos/clips').split(' '));
@@ -64,6 +142,17 @@ export class SnapshotCache {
     for (const map of [this.#values, this.#flights, this.#retry]) {
       for (const key of map.keys()) if (key.startsWith(prefix)) map.delete(key);
     }
+  }
+  getSync(key) {
+    const now = Date.now();
+    const entry = this.#values.get(key);
+    if (entry && entry.until > now && entry.exp > now) {
+      this.#values.delete(key);
+      this.#values.set(key, entry);
+      observe(this.label + '.hit');
+      return entry.value;
+    }
+    return undefined;
   }
   get(key, ttl, build, { stale = 0, sourceTime, hardUntil, graceMs = 0 } = {}) {
     const now = Date.now();
@@ -161,20 +250,73 @@ export function queueMonitor(log) {
   };
 }
 
+function nextDayStartMs(persisted, dayMs) {
+  if (typeof persisted === 'number' && Number.isFinite(persisted)) {
+    return (persisted + 1) * dayMs;
+  }
+  const str = String(persisted ?? '').trim();
+  if (!str) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1, 12, 0, 0, 0).getTime();
+  }
+  if (/^\d+$/.test(str)) {
+    return (Number(str) + 1) * dayMs;
+  }
+  return null;
+}
+
 // One pending entry per kind, in trigger order. A late timer cannot overlap
 // maintenance already in progress, or permanently suppress the other kind.
-export function maintenanceQueue({ cleanup, rollup, formatDay, log, running }) {
+export function maintenanceQueue({
+  cleanup,
+  rollup,
+  formatDay,
+  log,
+  running,
+  getFinalizedDay,
+  setFinalizedDay,
+  paceMs = 0,
+}) {
   const waiting = new Set();
   let active = null;
   const day = 86400000;
   let nextFinal = Date.now() - day;
+  let initialized = typeof getFinalizedDay !== 'function';
+  const pauseMs = Number.isFinite(paceMs) && paceMs > 0 ? paceMs : 0;
+
+  async function ensureInitialized() {
+    if (initialized) return;
+    const persisted = await getFinalizedDay();
+    const resumed = nextDayStartMs(persisted, day);
+    nextFinal = resumed != null ? resumed : (Date.now() - day);
+    initialized = true;
+  }
+
   async function updateDays() {
+    if (!initialized) await ensureInitialized();
     const today = formatDay(Date.now());
+    let finalizedInCycle = 0;
     while (running() && formatDay(nextFinal) < today) {
-      await rollup(formatDay(nextFinal));
+      if (finalizedInCycle > 0 && pauseMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, pauseMs));
+        if (!running()) return;
+      }
+      const targetDay = formatDay(nextFinal);
+      await rollup(targetDay);
+      if (typeof setFinalizedDay === 'function') {
+        await setFinalizedDay(targetDay);
+      }
       nextFinal += day;
+      finalizedInCycle++;
     }
-    if (running()) await rollup(today);
+    if (running()) {
+      if (finalizedInCycle > 0 && pauseMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, pauseMs));
+        if (!running()) return;
+      }
+      await rollup(today);
+    }
     if (formatDay(Date.now()) !== today) waiting.add('rollup');
   }
   async function drain() {
