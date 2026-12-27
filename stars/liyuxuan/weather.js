@@ -425,8 +425,10 @@
       cancel();
       return;
     }
+    // A background tab may become visible before its first consent check.
+    if (checking) return;
     const now = Date.now();
-    if (now - lastVisRefreshAt < VIS_COOLDOWN_MS) {
+    if (account !== null && now - lastVisRefreshAt < VIS_COOLDOWN_MS) {
       scheduleRefresh();
       return;
     }
