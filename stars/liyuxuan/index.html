@@ -6,9 +6,14 @@
 <meta name="theme-color" content="#071f35">
 <title>鲤鱼炫 · 蓝色鱼塘</title>
 <meta name="description" content="鲤鱼炫的蓝色鱼塘主页，包含直播档案、切片、写真、漂流瓶留言与水友投稿。">
-<link rel="icon" type="image/jpeg" href="/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__">
-<link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
+<link rel="icon" type="image/webp" sizes="256x256" href="/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp">
+<!-- 公共组件与鱼塘样式同层，避免默认配色和卡片布局盖过后面的站点主题。 -->
+<style>
+  @import url("/assets/star-modules.css?v=__V_STAR_MOD_CSS__") layer(pond);
+</style>
 <link rel="stylesheet" href="/stars/liyuxuan/style.css?v=__V_CSS__">
+<link rel="stylesheet" href="/stars/liyuxuan/theme.css?v=__V_CSS__">
+<link rel="stylesheet" href="/stars/liyuxuan/companion.css?v=__V_CSS__">
 </head>
 <body class="ly-font-pending ly-opening">
 <div class="ly-shell" id="lyShell">
@@ -19,65 +24,117 @@
   </div>
 
   <header class="ly-topbar" id="lyTopbar">
-    <div class="ly-topbar-inner">
-      <a class="ly-brand" href="#/home" aria-label="鲤鱼炫鱼塘入口">
-        <span class="ly-brand-mark"><img src="/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__" alt=""></span>
-        <span class="ly-brand-copy"><strong>鲤鱼炫</strong><small>蓝色鱼塘</small></span>
-      </a>
-      <a class="ly-return-link" href="/">返回牛牛宇宙</a>
-
-      <nav class="ly-nav" id="lyNav" aria-label="鲤鱼炫站内导航">
-        <a class="ly-nav-link is-on" href="#/home" data-route="home"><span>池面</span></a>
-        <a class="ly-nav-link" href="#/archive" data-route="archive"><span>鱼塘档案</span></a>
-        <a class="ly-nav-link" href="#/clips" data-route="clips"><span>水下切片</span></a>
-        <a class="ly-nav-link" href="#/gallery" data-route="gallery"><span>倒影图库</span></a>
-        <a class="ly-nav-link" href="#/wall" data-route="wall"><span>漂流瓶</span></a>
-        <a class="ly-nav-link" href="#/song-admin" data-route="song-admin"><span>每日一曲</span></a>
-        <a class="ly-nav-link" href="#/submit" data-route="submit"><span>投放投稿</span></a>
-        <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z"/></svg>
-          <span>特别鸣谢</span>
-        </button>
-        <button class="ly-nav-link ly-rotation-trigger" id="lyRotationTrigger" type="button" aria-haspopup="dialog" aria-controls="lyRotationDialog">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
-          <span>轮换维护</span>
-        </button>
-      </nav>
-
-      <div class="ly-actions">
-        <span class="ly-live" id="lyLive"><i></i><span>连接直播间…</span></span>
-        <a class="ly-action-link" href="/data#/room/25294100">实时数据</a>
-        <a class="ly-huya-link" href="https://www.huya.com/25294100" target="_blank" rel="noopener noreferrer">进入虎牙 ↗</a>
-      </div>
-    </div>
-  </header>
-
-  <main class="ly-main" id="kzView" aria-live="polite">
-    <div class="ly-loading" role="status"><span class="ly-loading-mark"><img src="/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__" alt=""></span><span>正在把鱼塘里的信捞上来…</span></div>
-  </main>
-
-  <aside class="ly-global-player" id="lyGlobalPlayer" aria-label="鱼塘每日一曲" hidden>
-    <div class="ly-player-head">
-      <div class="ly-player-kicker">DAILY SONG · 每日一曲</div>
-      <button type="button" class="ly-player-toggle" data-player-collapse aria-expanded="true" aria-label="收起每日一曲">收起</button>
-    </div>
-    <button type="button" class="ly-player-float" data-player-expand aria-label="展开每日一曲" hidden>♪</button>
-    <div class="ly-player-main">
-      <button type="button" class="ly-player-skip" data-song-prev aria-label="上一首">‹</button>
-      <button type="button" class="ly-player-play" data-song-toggle aria-label="播放或暂停">▶</button>
-      <div class="ly-player-copy"><b id="lyPlayerTitle">鱼塘还没有放歌</b><span id="lyPlayerArtist">前往每日一曲管理上传 MP3</span></div>
-      <button type="button" class="ly-player-skip" data-song-next aria-label="下一首">›</button>
-    </div>
-    <audio id="lyGlobalAudio" preload="none"></audio>
-    <div class="ly-song-queue" id="lySongQueue" hidden></div>
-  </aside>
-
-  <footer class="ly-footer">
-    <span>LIYUXUAN / POND LETTERS</span>
-    <span>蓝色鱼塘特刊 · <a href="#/song-admin">每日一曲管理</a></span>
-  </footer>
+<div class="mast">
+  <a class="ly-brand" href="#/home" aria-label="鲤鱼炫鱼塘入口">
+   <img class="ly-brand-mark" src="/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp" width="60" height="60" alt="">
+   <span class="ly-brand-copy"><span class="brandline"><strong><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="鲤鱼炫" class="autograph" viewBox="0 0 3000 1000"><title>鲤鱼炫</title><g fill="#fff5dc"><path transform="translate(-45 820) scale(1 -1)" d="M310 756V750Q310 746 304 726Q298 706 288 682L278 656H316Q354 656 354.0 658.0Q354 660 396 660H438L436 652Q432 644 420 618Q406 588 392 566Q378 546 358 524Q338 504 338.0 503.0Q338 502 362 502H386V512V520H422Q458 522 459.0 520.0Q460 518 461.0 360.0Q462 202 458 186Q454 168 444 148Q434 128 423.0 118.0Q412 108 400 108H388V126V142H298H210L204 132Q198 122 190.0 115.0Q182 108 170 108H158L156 214Q156 316 156 394V466L142 454Q130 444 112.0 433.0Q94 422 92.0 422.0Q90 422 88.0 427.0Q86 432 102 454Q118 476 132 500Q150 530 160 550Q174 578 184 604Q192 626 200 650Q206 672 210 694Q214 718 216 728Q216 742 218 748L220 756H264ZM260 614Q256 610 246 590Q234 568 218 546L202 522H216H228V512V502H260H292L302 520Q312 536 320 552Q328 572 336 590Q342 610 342.0 615.0Q342 620 302.0 620.0Q262 620 260 614ZM228 418Q230 380 230 360V344H250H272V404V466H250Q230 466 229.0 462.0Q228 458 228 418ZM344 402 346 344H366H386L388 384Q388 420 386 446L384 466H366Q346 466 345.0 463.0Q344 460 344 402ZM230 306V250Q228 192 226 186V178H248H272V242V306H252ZM346 306 344 274Q342 240 338 228Q336 214 330 200Q324 186 323.0 183.0Q322 180 328 180Q334 178 354 178H388V242V306H366ZM570 704V688V674H694H818L820 688V702L858 704H896V514Q896 324 894 314Q890 300 886 292Q882 282 874 272Q862 260 852 256Q840 250 830 250H818V276V300L778 302H738V238V174H804H868V156V138H804H740L738 92Q738 46 734.0 34.0Q730 22 722 10Q718 4 716.0 1.0Q714 -2 714 -2Q714 -4 824 -4H936V-22V-40H694H454V-22V-4H552H650V68V138H584L518 140V156V174H584H650V238V302H608L564 300L558 288Q552 276 544 268Q536 260 524 254Q512 250 502 250H492V476Q494 700 495.0 702.0Q496 704 532 704ZM570 636V570V506H610H650V568Q652 630 650 634Q650 636 610 636ZM464 78 462 62V44L450 40Q416 32 372 22Q360 20 306.0 7.0Q252 -6 224 -12Q140 -32 136 -32Q132 -20 132 -16Q132 -4 133.0 0.0Q134 4 136 4Q140 6 190 16Q202 20 243.0 30.0Q284 40 304 44Q368 58 410 68Q450 78 456 78ZM738 506H818V636H738ZM570 338H650V468H570ZM738 338H818V468H738Z"/><path transform="translate(913 832) scale(1 -1)" d="M460 692Q458 680 454 660Q448 640 448 636L476 634Q498 632 592 632H740L722 604Q702 576 690 560Q678 544 650 518Q622 490 606 480Q588 468 572 460L558 452L670 454H782V460V466H826H868V282Q868 100 864 84Q860 68 854 56Q848 44 840 34Q832 24 818.0 17.0Q804 10 794 10L784 12L782 44V76H574Q368 76 366.0 72.0Q364 68 356 52Q350 36 338 26Q328 18 316 14Q302 10 296 10L288 12V206Q288 400 286.0 400.0Q284 400 268 388Q252 376 228 362Q206 350 182 338Q162 326 160 328Q160 330 158 340Q154 350 162 356Q170 362 188 376Q208 394 230 416Q252 440 272 466Q292 494 302 512Q312 528 326 556Q338 578 348 606Q358 632 364.0 657.0Q370 682 372 684Q374 686 416 696Q458 706 460 706Q462 706 460 692ZM494 590 432 588 420 564Q408 540 396 522Q386 506 370 486L356 468L364 466Q372 466 374 460V452H462H550L552 462Q554 470 560 476Q566 480 580 498Q592 514 602 532Q614 552 620 570Q630 590 630.0 591.0Q630 592 594 592Q584 592 547.0 591.0Q510 590 494 590ZM580 114Q578 112 584 112Q592 110 680 110H782V174V238H694Q606 238 604.0 237.0Q602 236 602.0 206.0Q602 176 598.0 160.0Q594 144 589.0 131.0Q584 118 580 114ZM374 272H516V418H374ZM602 272H782V418H602ZM374 174 372 110H516V238H374Z"/><path transform="translate(2013 820) scale(1 -1)" d="M674 626Q674 626 692.0 625.0Q710 624 742.0 624.0Q774 624 814 624L954 622V604V586H846L740 584L728 570Q716 552 702 536Q686 516 668 496Q646 472 624 454Q600 432 571.0 410.0Q542 388 520 374Q498 360 494 358Q494 356 497.0 356.0Q500 356 513.0 355.0Q526 354 546.0 354.0Q566 354 602 354H712L718 364Q724 376 736 404Q750 434 756 452L762 470H820H878L874 462Q872 456 862 436Q856 422 842 398Q830 380 810 348Q792 322 770 294Q748 266 726 242Q704 214 664 176Q626 140 598 116Q570 94 538 74Q510 54 502.0 50.0Q494 46 494.0 44.0Q494 42 646 42L798 44V70V96H832H868L866 56Q866 32 865.0 21.0Q864 10 860 0Q856 -14 848.0 -24.0Q840 -34 826 -42Q810 -48 804 -50L798 -52V-24V4H596L394 2V12Q394 22 405.0 29.0Q416 36 448 60Q476 82 494 96Q514 112 540 138Q570 164 594 192Q618 220 636 240Q650 260 670 288Q688 316 688.0 317.0Q688 318 550 318H412V332Q412 346 420 350Q424 352 434 358Q442 362 454 372Q468 382 492 404Q512 424 528 444Q544 462 562 490Q580 518 598 550Q614 582 614 584Q614 584 510 584H408V604V624H670L674 626ZM270 730V496Q270 262 273.0 262.0Q276 262 288 254Q302 246 318 234Q336 220 354 202Q374 182 384.0 166.0Q394 150 400.0 135.0Q406 120 406 110L408 98L364 86L320 72Q320 72 320 92Q322 112 318 132Q314 156 308 174Q302 192 294 210Q286 226 278 238L270 250L268 202Q268 156 264 140Q260 126 248 100Q234 76 218 56Q204 36 186 20Q166 4 148 -8Q126 -22 100 -36Q72 -50 71.0 -48.0Q70 -46 75.0 -31.0Q80 -16 94 -8Q108 2 125.0 19.0Q142 36 154 54Q166 72 173.0 89.0Q180 106 186 124L190 142L192 436V730H230ZM158 628V526Q158 426 154 410Q150 390 144.0 372.0Q138 354 128 336Q120 320 110 310Q102 300 99.0 300.0Q96 300 96.0 463.0Q96 626 97.0 627.0Q98 628 128 628ZM370 628 372 534Q372 440 370 422Q368 406 362 384Q356 364 344 342Q334 320 324 310Q314 300 311.0 301.0Q308 302 308.0 464.0Q308 626 310.0 627.0Q312 628 340 628Z"/></g><path class="ripple" d="M1012 911 C1260 773 1510 953 1855 831 C1632 1004 1309 858 1012 939Z" fill="#fff5dc"/><path class="gleam" fill="#ffdb90" d="M2631 0 C2644 58 2667 83 2733 97 Q2647 115 2631 187 Q2614 115 2527 97 C2595 84 2618 56 2631 0Z"/></svg></strong></span></span>
+  </a>
+  <div class="overview">
+    <button id="broadcast" data-panel="liveDetail" type="button" aria-haspopup="dialog" aria-controls="liveDetail">
+      <span class="onair"><span class="lbl">直播现场</span><strong id="signal"><i></i><span id="liveWord">连接中</span></strong></span>
+      <span class="reading"><span class="lbl" id="chatLabel">今日弹幕</span><strong id="chatNum">—</strong></span>
+      <span class="reading followers"><span class="lbl">粉丝</span><strong id="fanNum">—</strong></span>
+      <svg class="next" viewBox="0 0 12 18"><path d="m3 3 6 6-6 6"/></svg>
+    </button>
+    <button id="climate" class="ly-sky-trigger" type="button" aria-haspopup="dialog" aria-controls="lyWeather">
+      <svg class="sunburst" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><radialGradient id="sun" cx=".38" cy=".25" r=".76"><stop stop-color="#fff6ac"/><stop offset=".64" stop-color="#ffce53"/><stop offset="1" stop-color="#ff9840"/></radialGradient>
+      <linearGradient id="puff" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#b3dfea"/></linearGradient></defs>
+      <g class="sunshine"><path d="M32 4v6m0 44v6M4 32h6m44 0h6M12 12l5 5m30 30 5 5M12 52l5-5m30-30 5-5" stroke="#ffe09a" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="32" r="16.8" fill="url(#sun)" stroke="#ffe8a1" stroke-width="2"/></g>
+      <g class="moon"><path fill="#ffde88" d="M39 8A24 24 0 1 0 56 40 23 23 0 0 1 39 8Z"/><path d="m48 8 2.3 7L57 17l-6.7 2-2.3 7-2-7-7-2 7-2Z" fill="#fff5b8"/></g>
+      <g class="overcast"><path d="M16 42a11 11 0 0 1-1-22 16 16 0 0 1 31 1 10.6 10.6 0 1 1 2 21Z" fill="url(#puff)" stroke="#d9f1ff" stroke-width="2"/></g>
+      <g class="showers" stroke="#86dafa" stroke-width="4" stroke-linecap="round"><path d="m21 48-3 6m15-5-4 9m16-10-3 6"/></g>
+      <g class="flurry" fill="#f3faff"><circle cx="18" cy="50" r="3"/><circle cx="31" cy="56" r="3"/><circle cx="45" cy="50" r="3"/></g>
+      </svg>
+      <span class="sky-word"><span class="lbl">鱼塘天气</span><b>冬日 · 晴</b></span>
+      <svg class="next" viewBox="0 0 12 18"><path d="m3 3 6 6-6 6"/></svg>
+    </button>
+  </div>
+  <div class="utility"><a class="uni" aria-label="返回牛牛宇宙" href="/" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24"><path d="M9 5l-7 7 7 7M2 12h20"/></svg><span>牛牛宇宙</span></a>
+  <a class="huya" href="https://www.huya.com/25294100" target="_blank" rel="noreferrer">去直播间 <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
 </div>
+</header>
 
+<main id="lake" class="ly-main"><section class="ly-page ly-home-page" data-route-page="home">
+
+<h1 class="poem"><span>烟火落进水面，<em>鲤鱼炫</em>正在池心发光</span></h1>
+<div class="ly-photo-tow" data-photo-tow-layer aria-live="off"></div>
+<div id="photoStatus" role="status"><img src="/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp" width="48" height="48" alt=""><span>正在加载写真…</span></div>
+<div hidden class="folio" role="group" aria-label="写真轮播">
+ <span class="folio-progress" aria-hidden="true"><span></span></span>
+ <button type="button" aria-label="上一组写真" id="previous"><svg viewBox="0 0 24 24"><path d="M16 5 8 12l8 7"/></svg></button>
+ <button id="indexTrigger" type="button" aria-label="写真选集" aria-haspopup="dialog" aria-controls="sequence">
+   <span class="gridmark"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>选集</span>
+ </button>
+ <button type="button" aria-label="下一组写真" id="next"><svg viewBox="0 0 24 24"><path d="m8 5 8 7-8 7"/></svg></button>
+ <button type="button" aria-label="暂停自动轮播" id="toggle"><svg viewBox="0 0 24 24"><path class="stop" d="M8 5v14m8-14v14"/><path class="play" d="M7 5v14l12-7z"/></svg></button>
+</div>
+</section></main>
+<nav id="dock" aria-label="鱼塘菜单">
+<a href="#/archive" data-route="archive"><i></i>鱼塘档案</a>
+<a href="#/clips" data-route="clips"><i></i>水下切片</a>
+<a href="#/gallery" data-route="gallery"><i></i>倒影图库</a>
+<a href="#/wall" data-route="wall"><i></i>漂流瓶</a>
+<button data-panel="companion" aria-haspopup="dialog"><i></i>小炫陪伴</button>
+<button data-panel="more" aria-haspopup="dialog"><i></i>更多</button>
+</nav>
+<main id="detail" aria-labelledby="pageTitle" hidden>
+<header class="pageBar"><div class="pageRow">
+<a id="returnLake" href="#/home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5l-7 7 7 7M3 12h18"/></svg><span>返回鱼塘</span></a>
+<div class="pageName box-title"><i aria-hidden="true"></i><h1 id="pageTitle" tabindex="-1"></h1></div>
+<a id="pageAction" href="#/submit">水友投稿</a>
+</div></header>
+<div id="kzView" aria-live="polite"></div></main>
+</div>
+<dialog id="sequence" class="floatbox" aria-labelledby="sequenceTitle">
+  <button type="button" class="dismiss" aria-label="关闭选集" autofocus>×</button>
+  <div class="box-title"><h2 id="sequenceTitle">写真选集</h2><small id="sequenceCount"></small></div>
+  <div class="album-nav">
+    <div role="group" aria-label="照片排版">
+      <button type="button" data-layout="all">全部</button>
+      <button type="button" data-layout="1">单幅</button>
+      <button type="button" data-layout="2">双幅</button>
+    </div>
+    <button id="locateFrame" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 0v4m0 12v4M0 10h4m12 0h4"/></svg>当前组
+    </button>
+  </div>
+  <div id="sequenceList"></div>
+</dialog>
+<dialog id="liveDetail" class="floatbox" aria-labelledby="showTitle">
+<button class="dismiss" aria-label="关闭直播现场" autofocus>×</button>
+<div class="box-title"><img id="detailAvatar" width="56" height="56" alt=""><div><h2 id="showTitle">直播现场</h2><small>鲤鱼炫 · 虎牙 25294100</small></div></div>
+<dl id="livePanel"><div><dt>状态</dt><dd id="liveText"></dd></div><div><dt>直播时长</dt><dd id="detailDuration">—</dd></div><div><dt>开播时间</dt><dd>晚间不定期开播</dd></div><div><dt>粉丝牌</dt><dd>电饭煲</dd></div><div><dt>今日弹幕</dt><dd id="detailChat"></dd></div><div><dt>粉丝</dt><dd id="detailFans"></dd></div></dl>
+<div class="detail-bottom"><a href="/data#/room/25294100" target="_blank" rel="noreferrer">数据看板 ↗</a></div>
+</dialog>
+
+<dialog id="more" class="floatbox" aria-labelledby="more-title">
+<button class="dismiss" aria-label="关闭" autofocus>×</button>
+<div class="box-title"><i class="chest"></i><h2 id="more-title">鱼塘百宝箱</h2></div>
+<div class="tools">
+<a href="#/submit"><svg viewBox="0 0 24 24"><path d="M3 10 21 3l-7 18-4-7-7-4Zm7 4L21 3"/></svg>水友投稿</a>
+
+<button id="lyRotationTrigger" aria-haspopup="dialog" aria-controls="lyRotationDialog"><svg viewBox="0 0 24 24"><path d="M3 7h9m5 0h4M3 17h3m5 0h10"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>轮播设置</button>
+<button id="lyThanksTrigger" aria-haspopup="dialog" aria-controls="lyThanks"><svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 6 6 0 12 6c6-6 14 0 9 6Z"/></svg>特别鸣谢</button>
+</div>
+<div class="typeset" role="group" aria-label="写真题字"><span>写真题字</span><button data-cap="both">中英</button><button data-cap="cn">仅中文</button><button data-cap="off">关闭</button></div><div class="info" id="news"></div>
+</dialog>
+<dialog id="song" class="floatbox" aria-label="每日一曲"><button class="dismiss" aria-label="关闭" autofocus>×</button>
+<div class="box-title"><i class="vinyl"></i><h2>每日一曲</h2></div>
+<div id="lyGlobalPlayer">
+  <div id="lyPlayerTitle" aria-live="polite">正在读取曲目…</div>
+  <div id="lyPlayerArtist"></div>
+  <div class="ly-player-main" hidden>
+    <button class="ly-player-skip" type="button" data-song-prev aria-label="上一首">‹</button>
+    <button class="ly-player-play" type="button" data-song-toggle aria-label="播放" aria-pressed="false">▶</button>
+    <button class="ly-player-skip" type="button" data-song-next aria-label="下一首">›</button>
+    <button class="ly-btn ly-btn-ghost" type="button" data-song-queue aria-controls="lySongQueue" aria-expanded="false">曲单</button>
+  </div>
+  <audio id="lyGlobalAudio" preload="none"></audio>
+  <div class="ly-song-queue" id="lySongQueue" hidden></div>
+  <a id="songManageLink" href="#/song-admin" hidden>每日一曲管理</a>
+</div>
+</dialog>
 <dialog class="ly-thanks" id="lyThanks" aria-labelledby="lyThanksTitle" closedby="any">
   <button class="ly-thanks-close" type="button" aria-label="关闭特别鸣谢" autofocus>
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
@@ -112,84 +169,138 @@
           </p>
         </div>
       </li>
-      <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10c3-6 9-6 14 0l4-3v8l-4-3c-5 6-11 6-14-2Zm0 10q2-2 5-1t5 0 5 0 3 0"/><circle cx="7.5" cy="10" r=".8"/></svg>
-        <div><h3>全体水友</h3><p>是你们的一句句弹幕、一封封漂流瓶，让这里一直这么热闹。</p></div>
-      </li>
     </ul>
-    <p class="ly-thanks-note">感谢每一条游进这片鱼塘的锦鲤。</p>
+    <footer class="ly-thanks-note">
+      <h3>致每一位电饭煲</h3>
+      <p>谢谢每一句弹幕，也谢谢每一次默默陪伴。</p>
+    </footer>
   </div>
 </dialog>
 
-<dialog class="ly-weather" id="lyWeather" aria-labelledby="lyWeatherTitle" closedby="any">
+<dialog id="lyWeather" class="ly-weather" aria-labelledby="lyWeatherTitle" closedby="any">
   <form method="dialog">
-    <button class="ly-sky-close" aria-label="关闭鱼塘天气" autofocus>×</button>
-    <h2 id="lyWeatherTitle">鱼塘天气</h2>
-    <div class="ly-sky-readout">
+    <header class="bay">
+      <svg class="panorama" viewBox="0 0 480 222" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lySky-mirror" x2="0" y2="1"><stop stop-color="#77d6cc" stop-opacity=".56"/><stop offset=".37" stop-color="#388795" stop-opacity=".38"/><stop offset="1" stop-color="#0d3448" stop-opacity="0"/></linearGradient>
+          <linearGradient id="lySky-tide" x2="0" y2="1"><stop stop-color="#092e43" stop-opacity="0"/><stop offset="1" stop-color="#0c3043"/></linearGradient>
+          <linearGradient id="lySky-glint" x2=".97" y2=".03"><stop stop-color="#ffe8a2" stop-opacity="0"/><stop offset=".45" stop-color="#ffefbc"/><stop offset=".98" stop-color="#ffe8a2" stop-opacity="0"/></linearGradient>
+          <g id="lySky-sedge" fill="currentColor"><path d="M0 0Q-1-40-18-66Q-3-55 0 0M0 0Q-13-38-36-44Q-13-43 0 0M0 0Q2-45 21-65Q11-46 0 0M0 0Q10-26 30-31Q15-29 0 0M-1 0Q-1-51 2-75Q4-44-1 0"/><path d="M7-68Q10-82 21-86Q19-72 7-68M-16-40Q-26-42-30-55Q-20-53-16-40Z"/></g>
+          <g id="lySky-pondFish" fill="#ffe5a3"><path d="M0 0C-9-2-12-7-17-6C-13-3-12-1-12 0Q-14 4-18 6Q-11 7-4 2Q13 8 21 0Q14-8 0 0Z"/><path d="M11 1Q9 7 2 7L6 2M7-1Q2-6-3-5L2-1"/><circle cx="16" cy="-1" r="1" fill="#11455b"/></g>
+          <path id="lySky-spark" d="M0-5Q0 0 4 0Q0 0 0 5Q0 0-4 0Q0 0 0-5" fill="#fff1b7"/>
+        </defs>
+        <g class="far" fill="currentColor">
+          <path opacity=".36" d="M-3 93Q29 99 46 89T88 101T116 107T143 111Q168 122 197 126L265 123Q297 120 325 103T366 97Q401 83 418 88T457 80L490 69V142H-3Z"/>
+          <path opacity=".49" d="M-4 86Q28 99 62 105T110 120T166 128L280 135Q296 130 329 124T361 112Q394 99 425 102T484 79L485 147H-4Z"/>
+          <path opacity=".75" d="M-5 110Q19 108 45 116T87 125Q114 128 133 134L310 135Q361 132 388 123T435 112T486 98L490 151H-5Z"/>
+        </g>
+        <path d="M0 136H480V226H0Z" fill="url(#lySky-mirror)"/>
+        <g stroke-linecap="round" fill="none">
+          <path stroke="#e1f9e8" opacity=".41" d="M-2 136H129M342 136H478M23 145H57M84 141H104M426 147H487M387 141H407M86 149H127M374 154H404M50 155H80M6 163H71M418 164H446"/>
+          <path class="glitter" stroke="url(#lySky-glint)" stroke-width="1.4" d="M91 137H378M24 145H130M335 144H456M42 160H156M363 159H435M89 176H150M340 172H401M124 192H349M174 197H324M122 203H364M219 208H257"/>
+        </g>
+        <g color="#113e50">
+          <path fill="currentColor" d="M0 149Q36 147 54 165T113 197L100 228H0M480 140Q434 161 433 175T390 202L376 226H480"/>
+          <use href="#lySky-sedge" transform="translate(18 166) rotate(-12) scale(.84)"/>
+          <use href="#lySky-sedge" transform="translate(41 174) rotate(21) scale(.48)"/>
+          <use href="#lySky-sedge" transform="translate(457 169) scale(-.79 .77)"/>
+          <use href="#lySky-sedge" transform="translate(474 154) rotate(-29) scale(.65)"/>
+        </g>
+        <g class="shoal">
+          <use href="#lySky-pondFish" transform="translate(96 173) rotate(-16) scale(.92)"/>
+          <use href="#lySky-pondFish" transform="translate(68 185) rotate(-8) scale(.58)" opacity=".78"/>
+          <path d="M26 180Q43 184 74 179M32 193Q43 192 55 189" fill="none" stroke="#f9df93" opacity=".62"/>
+        </g>
+        <g class="shoal opposite" transform="translate(474 5) scale(-1 1)">
+          <use href="#lySky-pondFish" transform="translate(94 173) rotate(-8) scale(.79)"/>
+          <path d="M29 174Q48 171 76 175M52 180L69 178" fill="none" stroke="#ffe5ad" opacity=".6"/>
+        </g>
+        <rect y="166" width="480" height="57" fill="url(#lySky-tide)"/>
+        <g class="stardust"><use href="#lySky-spark" x="169" y="67"/><use href="#lySky-spark" x="318" y="85"/><use href="#lySky-spark" x="282" y="30"/><use href="#lySky-spark" x="124" y="86"/></g>
+        <g stroke="#eafffc" fill="none" opacity=".68" stroke-linecap="round"><path d="M63 77Q69 76 72 80Q74 75 81 74M81 87Q85 86 88 89Q91 85 94 85M383 60Q389 60 391 64Q394 60 401 60"/></g>
+      </svg>
+      <div id="skyFall" aria-hidden="true"></div>
+      <h2 id="lyWeatherTitle">鱼塘天气</h2>
+      <button class="ly-sky-close" type="submit" aria-label="关闭鱼塘天气" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="sky-emblem" aria-hidden="true">
+        <svg viewBox="0 0 84 84">
+          <defs>
+            <radialGradient id="lySky-dayGold" cx=".35" cy=".19" r=".81"><stop stop-color="#fffde9"/><stop offset=".46" stop-color="#ffe7a5"/><stop offset="1" stop-color="#f4ac51"/></radialGradient>
+            <linearGradient id="lySky-fogCloud" x2="0" y2="1"><stop stop-color="#fffbe5"/><stop offset="1" stop-color="#badddf"/></linearGradient>
+          </defs>
+          <g class="solar"><g class="sunray" fill="none" stroke="#ffe59f" stroke-width="2.2" stroke-linecap="round"><path d="M42 7v7" transform="rotate(0.0 42 42)"/><path d="M42 7v4" transform="rotate(22.5 42 42)"/><path d="M42 7v7" transform="rotate(45.0 42 42)"/><path d="M42 7v4" transform="rotate(67.5 42 42)"/><path d="M42 7v7" transform="rotate(90.0 42 42)"/><path d="M42 7v4" transform="rotate(112.5 42 42)"/><path d="M42 7v7" transform="rotate(135.0 42 42)"/><path d="M42 7v4" transform="rotate(157.5 42 42)"/><path d="M42 7v7" transform="rotate(180.0 42 42)"/><path d="M42 7v4" transform="rotate(202.5 42 42)"/><path d="M42 7v7" transform="rotate(225.0 42 42)"/><path d="M42 7v4" transform="rotate(247.5 42 42)"/><path d="M42 7v7" transform="rotate(270.0 42 42)"/><path d="M42 7v4" transform="rotate(292.5 42 42)"/><path d="M42 7v7" transform="rotate(315.0 42 42)"/><path d="M42 7v4" transform="rotate(337.5 42 42)"/></g><circle cx="42" cy="42" r="21" fill="url(#lySky-dayGold)" stroke="#fff3c3" stroke-width="1.6"/></g>
+          <g class="lunar"><path fill="url(#lySky-dayGold)" stroke="#fff3c3" d="M49 12A30 30 0 1 0 71 54Q52 61 41 45Q32 29 49 12Z"/><path fill="#fff8d1" d="M59 17q0 11 10 11-10 0-10 10 0-10-10-10 10 0 10-11M71 35q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5"/></g>
+          <g class="mist"><path fill="url(#lySky-fogCloud)" stroke="#ffffef" stroke-width="1.4" d="M21 61A13 13 0 1 1 24 35C26 15 58 12 61 36C79 34 83 61 66 61Z"/></g>
+          <path class="downpour" d="M29 67l-4 8m18-8-4 8m18-8-4 8" stroke="#a7edff" stroke-linecap="round" stroke-width="3"/>
+          <g class="flakes" fill="#fff"><circle cx="29" cy="70" r="2.6"/><circle cx="43" cy="75" r="2.5"/><circle cx="57" cy="69" r="2.6"/></g>
+        </svg>
+      </div>
       <strong id="lySkyNow"></strong>
-      <span id="lySkyTime"></span>
-    </div>
-    <p id="lySkyStatus" role="status"></p>
-    <div class="ly-sky-consent-row">
-      <label class="ly-sky-switch">
-        <input id="lySkyConsent" type="checkbox" role="switch" aria-describedby="lySkyConsentText lySkyPrivacy" autocomplete="off" disabled>
-        <span class="ly-sky-switch-ui" aria-hidden="true"><span></span></span>
-        <b>持续同步天气</b>
-        <span class="ly-sky-switch-state" id="lySkyConsentState" aria-hidden="true">未开启</span>
-      </label>
-      <button type="button" class="ly-btn ly-btn-ghost" id="lySkySync" disabled>立即同步</button>
-    </div>
-    <p id="lySkyConsentText" role="status">正在确认账户…</p>
-    <p id="lySkyPrivacy">每 15 分钟由 GeoJS 按公网 IP 估算城市，向 Open-Meteo 发送保留一位小数的经纬度。两家服务都能看到你的 IP，代理可能影响定位。鱼塘只记住开关。</p>
-    <fieldset>
-      <legend>预览池面</legend>
-      <div class="ly-sky-options">
-        <label>时间<select id="lySkyPeriod"><option value="day">白天</option><option value="night">夜晚</option></select></label>
-        <label>季节<select id="lySkySeason"><option value="spring">春</option><option value="summer">夏</option><option value="autumn">秋</option><option value="winter">冬</option></select></label>
-        <label>天气<select id="lySkyWeather"><option value="sun">晴天</option><option value="cloud">多云</option><option value="rain">雨天</option><option value="snow">雪天</option></select></label>
+      <div id="lySkyTime"></div>
+    </header>
+    <section class="sky-fields">
+      <p id="lySkyStatus" role="status"></p>
+      <div class="sky-permission">
+        <div class="sky-scope"><label for="lySkyConsent">同步当地天气</label><p id="lySkyConsentText" role="status">正在确认账户…</p></div>
+        <button type="button" id="lySkySync" hidden>立即同步</button>
+        <label class="ly-sky-switch"><input id="lySkyConsent" type="checkbox" role="switch" aria-describedby="lySkyConsentText skyShort lySkyPrivacy" autocomplete="off" disabled><span class="ly-sky-switch-ui" aria-hidden="true"><span></span></span></label>
       </div>
-      <div class="ly-sky-actions">
-        <button type="button" class="ly-btn ly-btn-ghost" id="lySkyPreview">查看预览</button>
-        <button type="button" class="ly-btn ly-btn-ghost" id="lySkyAuto">恢复自动</button>
-      </div>
-    </fieldset>
-    <small>属地由 GeoJS 提供 · 天气来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
+      <details id="skyPrivacyBox">
+        <summary><span id="skyShort">按公网 IP 估算城市，每 15 分钟更新</span><svg aria-label="查看数据使用说明" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8v.6" stroke-width="2"/></svg></summary>
+        <p id="lySkyPrivacy">开启后，GeoJS 会按你的公网 IP 估算城市，Open-Meteo 会收到保留一位小数的经纬度。两家服务都能看到你的 IP，使用代理可能影响定位。鱼塘只保存开关设置。</p>
+      </details>
+      <fieldset>
+        <legend>池面景色</legend>
+        <div class="ly-sky-options">
+          <label>时间<span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            <select id="lySkyPeriod"><option value="day">白天</option><option value="night">夜晚</option></select></span></label>
+          <label>季节<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18C1 7 12 6 21 3c0 10-3 18-14 16M3 22L16 9"/></svg>
+            <select id="lySkySeason"><option value="spring">春</option><option value="summer">夏</option><option value="autumn">秋</option><option value="winter">冬</option></select></span></label>
+          <label>天气<span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="lySkyWeatherIcon"/></svg>
+            <select id="lySkyWeather"><option value="sun">晴天</option><option value="cloud">多云</option><option value="rain">雨天</option><option value="snow">雪天</option></select></span></label>
+        </div>
+        <div class="ly-sky-actions">
+          <button type="button" id="lySkyAuto" hidden>恢复自动</button>
+          <button type="button" id="lySkyPreview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9Q6 5 11 8T22 8M2 14Q6 10 11 13T22 13M4 19Q7 16 11 18T20 18"/></svg>预览</button>
+        </div>
+      </fieldset>
+      <small>GeoJS <i></i> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
+    </section>
   </form>
 </dialog>
 
 <dialog class="ly-rotation-dialog" id="lyRotationDialog" aria-labelledby="lyRotationTitle" closedby="any">
   <div class="ly-rotation-content">
-    <button class="ly-rotation-close" id="lyRotationClose" type="button" aria-label="关闭轮换维护">×</button>
+    <button class="ly-rotation-close" id="lyRotationClose" type="button" aria-label="关闭轮播设置">×</button>
     <header class="ly-rotation-head">
-      <span>PHOTO TOW · 轮换维护</span>
-      <h2 id="lyRotationTitle">调整鱼塘的呼吸节奏</h2>
-      <p>修改后点击应用，当前照片会重新开始轮换。设置只保存在本台设备。</p>
+      <h2 id="lyRotationTitle">轮播设置</h2>
+      <p>设置仅在本机生效</p>
     </header>
     <form class="ly-rotation-form" id="lyRotationForm">
       <label class="ly-rotation-field">
-        <span class="ly-rotation-label"><b>轮换速度</b><small>倍率会同时作用于三段时间</small></span>
+        <span class="ly-rotation-label"><b>轮播速度</b></span>
         <output id="lyRotationSpeedOutput" for="lyRotationSpeed">1.0×</output>
         <input id="lyRotationSpeed" name="speed" type="range" min="0.5" max="2" step="0.1" value="1">
       </label>
       <label class="ly-rotation-field">
-        <span class="ly-rotation-label"><b>入场时长</b><small>照片从池外游入画面的时间</small></span>
+        <span class="ly-rotation-label"><b>入场时长</b></span>
         <output id="lyRotationEnterOutput" for="lyRotationEnter">6.0 秒</output>
         <input id="lyRotationEnter" name="enter" type="range" min="0.5" max="12" step="0.5" value="6">
       </label>
       <label class="ly-rotation-field">
-        <span class="ly-rotation-label"><b>停留时长</b><small>照片完整停在池面上的时间</small></span>
+        <span class="ly-rotation-label"><b>停留时长</b></span>
         <output id="lyRotationHoldOutput" for="lyRotationHold">7.0 秒</output>
         <input id="lyRotationHold" name="hold" type="range" min="1" max="30" step="0.5" value="7">
       </label>
       <label class="ly-rotation-field">
-        <span class="ly-rotation-label"><b>出场时长</b><small>照片从画面游向池外的时间</small></span>
+        <span class="ly-rotation-label"><b>出场时长</b></span>
         <output id="lyRotationExitOutput" for="lyRotationExit">5.5 秒</output>
         <input id="lyRotationExit" name="exit" type="range" min="0.5" max="12" step="0.5" value="5.5">
       </label>
-      <div class="ly-rotation-summary" id="lyRotationSummary" aria-live="polite">入场 6.0 秒 · 停留 7.0 秒 · 出场 5.5 秒 · 速度 1.0×</div>
+      <div class="ly-rotation-summary" id="lyRotationSummary" aria-live="polite" hidden></div>
       <div class="ly-rotation-actions">
         <button class="ly-btn ly-btn-ghost" id="lyRotationReset" type="button">恢复默认</button>
-        <button class="ly-btn ly-btn-primary" id="lyRotationApply" type="button">应用并重启轮换</button>
+        <button class="ly-btn ly-btn-primary" id="lyRotationApply" type="button">应用</button>
       </div>
     </form>
   </div>
@@ -200,12 +311,17 @@
   <div class="kl-body" id="lbBody"></div>
 </dialog>
 
+<main id="studio" class="lyx wallscape" aria-label="漂流瓶" hidden></main>
+<aside id="buddy" class="lyx" aria-label="小炫陪伴" hidden></aside>
+<dialog id="sheet" class="lyx" aria-label="漂流瓶"></dialog>
+
 <div class="k-toast" id="kzToast" role="status" aria-live="polite" hidden></div>
 
 <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
 <script defer src="/stars/liyuxuan/weather.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/habitat.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/pond.js?v=__V_JS__"></script>
+<script defer src="/stars/liyuxuan/companion.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/app.js?v=__V_JS__"></script>
 </body>
 </html>
