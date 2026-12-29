@@ -93,7 +93,7 @@ docker compose restart collector
 1. 使用通过回归的干净提交，同步到服务器 src，保留 deploy/.env、数据和 src 外的 releases。核对部署磁盘空间，保存旧提交、运行镜像 ID、旧标签、Caddyfile、Compose 和 .env。确认旧标签指向正在运行的应用镜像，且镜像含 /app/public/assets 和 /app/stars。若只有 latest，先给运行中的镜像另加一个未占用的恢复标签。不要清理恢复镜像。
 2. 在 deploy 目录执行 `bash backup.sh pre-deploy`，确认成功。使用未占用的新标签执行 `bash deploy.sh <新标签>`。已有标签即拒绝，不能用相同命令覆盖旧镜像。新版本只构建一次 api 镜像，采集器共用该镜像。
 3. 脚本计算采集器运行时文件（`collector.mjs`、`db.mjs`、`jce.mjs`、`rollup.mjs`、`runtime.mjs`、`config-loader.mjs`、`package-lock.json`）的确定性 SHA-256 哈希写入镜像标签 `org.nncm.collector-hash`。从目标镜像提取预压缩静态快照到 `releases/` 后，若当前 `collector` 已处于 `running healthy` 且哈希一致则直接跳过重启（零采集断流；需强制重启可设 `NNCM_FORCE_COLLECTOR_RESTART=1`）；仅在哈希变化或未就绪时先重建 `collector` 并等待健康（最长约 150 秒；失败时保留原 API、Jobs 与 Caddy 不动）。随后重建 `api` 与 `jobs` 并等待 `api` 健康（最长约 90 秒）。
-4. API 健康后立即原子切换 `/opt/niuniu/releases/current` 软链；若 `caddy` 已运行且挂载了 `/srv/releases` 与 `/run/nncm-edge-cache`，则原地执行 `caddy reload`（零 H2/H3 断连；首次从旧版升级或需强制重建时可由 `NNCM_FORCE_CADDY_RECREATE=1` 触发重建）。随后执行 `check-release.mjs` 验收采集器心跳与写库证据（最长约 150 秒），通过后原子写回 `.env` 的 `TAG`、`NNCM_STATIC_ROOT` 与 `NNCM_RELEASES_DIR`。注：PostgreSQL 参数更新需按维护窗口单独重建 `postgres`，`deploy.sh` 永不重启数据库。
+4. API 健康后立即原子切换 `/opt/niuniu/releases/current` 软链；若 `caddy` 已运行且挂载了 `/srv/releases` 与 `/run/nncm-edge-cache`，脚本先比对容器内挂载的 `/etc/caddy/Caddyfile` 与宿主机 `deploy/Caddyfile` 哈希（`caddy_caddyfile_matches`）：内容一致时原地执行 `caddy reload`（零 H2/H3 断连），若因 `rsync` 替换宿主机单文件导致 inode 漂移或内容不一致则自动执行 `--force-recreate caddy` 重新绑定最新 `Caddyfile`（首次从旧版升级或需强制重建时亦可设 `NNCM_FORCE_CADDY_RECREATE=1`）。随后执行 `check-release.mjs` 验收采集器心跳与写库证据（最长约 150 秒），通过后原子写回 `.env` 的 `TAG`、`NNCM_STATIC_ROOT` 与 `NNCM_RELEASES_DIR`。注：PostgreSQL 参数更新需按维护窗口单独重建 `postgres`，`deploy.sh` 永不重启数据库。
 
 ## 回滚
 
@@ -201,6 +201,10 @@ docker compose exec api node migrate-phase3-partitions.mjs --swap --legacy-tag=$
 - 在隔离环境运行 `node --test tests/runtime.test.mjs`，模拟写入停滞、恢复和缓存请求合并。使用本机独立空库 nncm_test（预装 pg_trgm），仅为测试进程设置 NNCM_TEST_DATABASE_URL，执行 `node tests/replay.mjs 1` 对比 2066ede 和工作树。测试只接受 127.0.0.1，每次新建随机 schema，结束删除该 schema，切勿指向业务库。
 
 ### 页面刷新与回退
+
+- 消费榜 `GET /api/consumers` 按需构建，启动不预热今日和七日榜。按分组与时间范围复用最多 3 份底表，同键合并。实时榜 60 秒、历史榜 600 秒后刷新，分别额外允许 300 秒、1800 秒旧值。隐私、屏蔽和本人身份仍在分页时按请求投影。
+- 每次重建复用分析任务的一个只读连接，在同一游标上按时间与 ID 顺序读取两遍，每批 4096 条。第一遍识别全区间动态门票及重复支付单号，第二遍保留批次边界上下文并累计用户和房间汇总。结束后用一次数组查询补齐用户资料。关注 PG 临时排序空间、`db.analysisRead` 和 `analysis.deadline`，游标读取耗时包含批次处理。不可用按天汇总的全部礼物次数替代付费笔数。
+- 单次重建预算为 16384 条窗口明细、4096 种动态门票、65536 条重复非空支付单号明细、40000 位付费用户及 100000 个用户与房间组合。触顶记 `analysis.consumerLimit`，不缓存部分榜单。无可用快照时沿用 503 和 `Retry-After`，应缩短查询区间并核对数据分布。隔离库运行 `node --test tests/consumers-stream.test.mjs tests/control.test.mjs`，核验跨批归因、回滚和连接复用。如需回退，同步恢复 API 镜像中的 server、spending、db 模块，复查健康、采集心跳、消费榜错误率和内存。旧版长区间并发有堆耗尽风险。
 
 - 首页按上海自然日缓存，8 秒后有请求则后台刷新，180 秒后等待重建。访问量仅随正常刷新展示。分站按日期与主播标识缓存 30 秒；内容变更和隐私撤销清除受影响缓存及在途引用。新访客不触发清空。
 - 实时总览与今日晚报共用 30 秒基础统计；实时房间 45 秒。键区分范围、起点、固定终点、上海日期与房间，权限在读出后投影。上期随本期快照一起过期。原始分析缓存额外陈旧期限取 10 倍有效期与 300 秒的较大值，不续期；总览和房间轮询可短等 200 毫秒取得新结果。

@@ -4,6 +4,83 @@
   const page = $('#page'), menu = $('#menu'), toggle = $('#toggle'), viewer = $('#viewer');
   const version = new URL(document.currentScript.src).searchParams.get('v') || 'dev';
   const cssVersion=new URL(document.querySelector('link[href*="/stars/xiaowei/style.css"]').href).searchParams.get('v')||'dev';
+  // 2027 跨年开屏与贺卡：按东八区（UTC+8）2026-12-31 00:00:00 的服务器时间自动触发。
+  // 仅依据同源接口 HTTP Date 响应头 + 单调时钟推进判断，不信任浏览器本地时间；未到点前不请求跨年脚本或素材。
+  // 活动结束后或需紧急回退时，将 NEW_YEAR_2027_ENABLED 改为 false 即可立即关闭。
+  const NEW_YEAR_2027_ENABLED = true;
+  const NEW_YEAR_2027_START_MS = Date.parse('2026-12-31T00:00:00+08:00');
+  const NEW_YEAR_TIMER_CAP_MS = 2147483647;
+  const newYearPreview = ['127.0.0.1','localhost','[::1]'].includes(location.hostname) &&
+    new URLSearchParams(location.search).get('newyear') === '1';
+  let newYearHost, newYearController, newYearEpoch=0, newYearSeen=false;
+  let serverClockMs=null, serverClockPerf=0, newYearTimer=0, lastRefreshAt=0;
+  function serverNowMs(){
+    if(serverClockMs===null)return null;
+    return serverClockMs+Math.max(0,performance.now()-serverClockPerf);
+  }
+  function isNewYearActive(){
+    if(newYearPreview)return true;
+    if(!NEW_YEAR_2027_ENABLED)return false;
+    const now=serverNowMs();
+    return now!==null&&now>=NEW_YEAR_2027_START_MS;
+  }
+  function clearNewYearTimer(){
+    if(newYearTimer){clearTimeout(newYearTimer);newYearTimer=0;}
+  }
+  function scheduleNewYearHome(){
+    clearNewYearTimer();
+    if(route!=='home'||document.hidden||newYearHost||!NEW_YEAR_2027_ENABLED||newYearPreview)return;
+    const now=serverNowMs();
+    if(now===null)return;
+    const remain=NEW_YEAR_2027_START_MS-now;
+    if(remain<=0){mountNewYearHome();return;}
+    newYearTimer=setTimeout(()=>{
+      newYearTimer=0;
+      if(route!=='home'||document.hidden)return;
+      if(isNewYearActive())mountNewYearHome();
+      else scheduleNewYearHome();
+    },Math.min(remain+50,NEW_YEAR_TIMER_CAP_MS));
+  }
+  function syncServerClock(response){
+    const raw=response?.headers?.get?.('date');
+    if(!raw)return;
+    const parsed=Date.parse(raw);
+    if(!Number.isFinite(parsed))return;
+    serverClockMs=parsed;
+    serverClockPerf=performance.now();
+    if(route==='home')mountNewYearHome();
+  }
+  function unmountNewYearHome(){
+    clearNewYearTimer();
+    ++newYearEpoch;
+    newYearController?.destroy();newYearController=null;
+    newYearHost?.remove();newYearHost=null;
+  }
+  function mountNewYearHome(){
+    if(newYearHost)return;
+    if(!isNewYearActive()){scheduleNewYearHome();return;}
+    clearNewYearTimer();
+    const host=document.createElement('div'),epoch=++newYearEpoch;
+    newYearHost=host;document.body.append(host);
+    import('/stars/xiaowei/new-year-2027.js?v='+encodeURIComponent(cssVersion)).then(mod=>{
+      if(epoch!==newYearEpoch||route!=='home'||!host.isConnected)return;
+      let auto=!newYearSeen;
+      try{auto=auto&&!sessionStorage.getItem('xiaowei.newYear.2027');}catch{}
+      newYearController=mod.mountNewYear(host,cssVersion,auto);
+      newYearSeen=true;
+      try{sessionStorage.setItem('xiaowei.newYear.2027','1');}catch{}
+    }).catch(()=>{if(epoch===newYearEpoch)unmountNewYearHome();});
+  }
+  function syncNewYearVisibility(){
+    if(document.hidden){clearNewYearTimer();return;}
+    if(route!=='home')return;
+    if(isNewYearActive()){mountNewYearHome();return;}
+    scheduleNewYearHome();
+    if(NEW_YEAR_2027_ENABLED&&!newYearPreview&&Date.now()-lastRefreshAt>15000)refresh();
+  }
+  document.addEventListener('visibilitychange',syncNewYearVisibility);
+  window.addEventListener('pagehide',unmountNewYearHome);
+  window.addEventListener('pageshow',()=>{if(route==='home')mountNewYearHome();});
   let voiceHost, voiceController, voiceLoading;
   function mountVoiceView(){
     const target=page.querySelector('[data-voice-host]');
@@ -11,12 +88,41 @@
     if(!voiceHost)voiceHost=document.createElement('div');
     target.append(voiceHost);
     if(!voiceLoading && !voiceController){
-      const label=document.createElement('p');label.textContent='声音工坊加载中…';target.prepend(label);
+      const label=document.createElement('p');
+      label.className='voice-loading-tip';
+      label.textContent='声音工坊加载中…';
+      target.prepend(label);
       voiceHost.dataset.theme=window.XiaoweiTheme?.getResolved()||'light';
+      const cssHref='/stars/xiaowei/voice/style.css?v='+encodeURIComponent(cssVersion);
+      if(!document.head.querySelector('link[data-voice-preload]')){
+        const pre=document.createElement('link');
+        pre.rel='preload';pre.as='style';pre.href=cssHref;pre.dataset.voicePreload='1';
+        document.head.append(pre);
+      }
       voiceLoading=import('/stars/xiaowei/voice/module.js?v='+encodeURIComponent(version)).then(m=>{voiceController=m.mountVoice(voiceHost,cssVersion);label.remove();}).catch(()=>{label.textContent='声音工坊加载失败，请重新打开。';voiceHost=null;}).finally(()=>{voiceLoading=null;});
     } else if (voiceHost) {
       voiceHost.dataset.theme=window.XiaoweiTheme?.getResolved()||'light';
     }
+  }
+  let petController, petEpoch=0;
+  function unmountPetView(){
+    ++petEpoch;
+    petController?.destroy();
+    petController=null;
+  }
+  function mountPetView(){
+    const target=page.querySelector('[data-pet-host]');
+    if(!target)return;
+    unmountPetView();
+    const epoch=++petEpoch;
+    const label=document.createElement('p');label.textContent='桌面宠物页加载中…';target.append(label);
+    import('/stars/xiaowei/pet-download.js?v='+encodeURIComponent(cssVersion)).then(m=>{
+      if(epoch!==petEpoch||route!=='pet'||!target.isConnected)return;
+      label.remove();
+      petController=m.mountPetDownload(target,cssVersion,{toast});
+    }).catch(()=>{
+      if(epoch===petEpoch&&target.isConnected)label.textContent='桌面宠物页加载失败，请重新打开。';
+    });
   }
   let library = window.XiaoweiContent||{original_notes:[],original_clips:[],photos:[],dances:[]}, modules = window.NiuniuStarModules;
   const asset = name => '/stars/xiaowei/assets/' + name;
@@ -29,6 +135,7 @@
     home:['首页','Home',home], archive:['简介','Profile',profile], clips:['切片','Video',video],
     gallery:['图集','Gallery',gallery], dance:['舞蹈','Dance',dance], cards:['抽小卡','Photo Cards',()=>'' ],
     cheer:['应援现场','Cheer',()=>'' ], club:['豆奶小屋','Club',()=>'' ],
+    pet:['桌面宠物','Desktop Pet',()=>'<div data-pet-host></div>'],
     wall:['应援墙','Fan Letters',()=>'' ], voice:['声音工坊','Voice Workshop',()=>'<div data-voice-host></div>'], submit:['投稿','Submit',submit]
   };
   const data = {star:{name:'小唯'},notes:library.original_notes,clips:library.original_clips};
@@ -207,7 +314,7 @@
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>out.hidden=true,3200);
   }
-  const items=$('#items'), sound=$('#sound'), themeToggle=$('#themeToggle'), memberBtn=$('#memberBtn'), memberLogout=$('#memberLogout');
+  const items=$('#items'), sound=$('#sound'), themeToggle=$('#themeToggle'), memberBtn=$('#memberBtn'), memberLogout=$('#memberLogout'), headerMemberBtn=$('#headerMemberBtn');
   const icons={
     home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
     archive:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
@@ -217,6 +324,7 @@
     cards:'M8 5h13v16H8ZM5 17 2 4l12-2M12 12h5m-2.5-2.5v5',
     cheer:'M12 3 14 8 20 9 16 13 17 19 12 16 7 19 8 13 4 9 10 8Z M12 16V22',
     club:'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7',
+    pet:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6ZM9 20h6M12 16v4M9 10.5l1-1.5 1 1.5M13 10.5l1-1.5 1 1.5',
     wall:'M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z',
     voice:'M9 18V5l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
     submit:'M2 10 22 2l-8 20-3-9ZM11 13 22 2'
@@ -304,31 +412,59 @@
       if(win)try{win.postMessage(msg,location.origin)}catch{}
     }
   }
+  function openMemberLogin(){
+    if(!menu.hidden)openMenu(false);
+    if(window.NNMemberUI)window.NNMemberUI.openModal('login');
+    else toast('登录组件暂不可用，请刷新重试');
+  }
+  function renderSubmitMemberTipHtml(){
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    if(logged){
+      const name=memberDisplayName(memberSnapshot.member);
+      return `<div class="xwr-member-copy"><strong>☁ 已登录：${esc(name)}</strong><span>投稿将自动关联当前会员身份，绑定虎牙后展示认证署名并享更高切片额度。</span></div>`;
+    }
+    return `<div class="xwr-member-copy"><strong>游客投稿模式</strong><span>未登录也可直接投稿；登录并绑定虎牙后，可展示认证署名并获得更高切片投稿额度。</span></div><button type="button" class="xwr-member-btn" data-open-login>登录账号</button>`;
+  }
+  function updateSubmitMemberTip(){
+    const el=$('#submitMemberTip');
+    if(!el)return;
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    el.dataset.state=logged?'logged':'guest';
+    el.innerHTML=renderSubmitMemberTipHtml();
+  }
   function updateMemberUi(detail){
     memberSnapshot={logged_in:Boolean(detail?.logged_in),member:detail?.member||null};
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    const label=logged?memberDisplayName(memberSnapshot.member):'水友登录 · 云存档';
     if(memberBtn){
-      const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
-      const label=logged?memberDisplayName(memberSnapshot.member):'水友登录 · 云存档';
       memberBtn.classList.toggle('is-logged',logged);
       memberBtn.title=logged?'当前账号：'+label+'（云存档已开启）':'登录牛牛宇宙水友账号，跨设备同步小卡与签到';
       memberBtn.innerHTML=`${icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0')}<span>${esc(label)}</span>`;
       if(memberLogout)memberLogout.hidden=!logged;
     }
+    if(headerMemberBtn){
+      headerMemberBtn.classList.toggle('is-logged',logged);
+      headerMemberBtn.title=logged?'已登录：'+label+'（云存档已开启，可在菜单退出）':'登录水友账号，云端同步小卡、签到与认证徽章';
+      headerMemberBtn.setAttribute('aria-label',logged?'已登录：'+label+'，云存档已开启':'登录水友账号，开启云端同步');
+      headerMemberBtn.innerHTML=logged
+        ?`${icon('M17.5 19H9a5 5 0 0 1-.8-9.94A6 6 0 0 1 19.6 10.5 4.2 4.2 0 0 1 17.5 19Z')}<span class="xwr-hm-name">${esc(label)}</span>`
+        :`${icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0')}<span class="xwr-hm-full">登录 · 云存档</span><span class="xwr-hm-short">登录</span>`;
+    }
+    if(route==='home')window.XiaoweiRabbitStage?.updateMember?.(rabbitCtx());
+    if(route==='submit')updateSubmitMemberTip();
     broadcastMember();
   }
   updateMemberUi(memberSnapshot);
-  if(memberBtn){
-    memberBtn.onclick=()=>{
+  const handleMemberTrigger=()=>{
+    if(memberSnapshot.logged_in&&memberSnapshot.member?.id){
       if(!menu.hidden)openMenu(false);
-      if(memberSnapshot.logged_in&&memberSnapshot.member?.id){
-        toast('已登录：'+memberDisplayName(memberSnapshot.member)+'（云存档同步中）');
-      }else if(window.NNMemberUI){
-        window.NNMemberUI.openModal('login');
-      }else{
-        toast('登录组件暂不可用，请刷新重试');
-      }
-    };
-  }
+      toast('已登录：'+memberDisplayName(memberSnapshot.member)+'（云存档同步中 · 菜单可退出）');
+    }else{
+      openMemberLogin();
+    }
+  };
+  if(memberBtn)memberBtn.onclick=handleMemberTrigger;
+  if(headerMemberBtn)headerMemberBtn.onclick=handleMemberTrigger;
   if(memberLogout){
     memberLogout.onclick=async()=>{
       if(!menu.hidden)openMenu(false);
@@ -573,7 +709,7 @@
     lightbox(idx||0);
   }
   function rabbitCtx(){
-    return {data,library,esc,safe,renderCover,toast,openLightbox:openHomeLightbox};
+    return {data,library,esc,safe,renderCover,toast,openLightbox:openHomeLightbox,member:memberSnapshot,memberName:memberDisplayName(memberSnapshot.member),openLogin:openMemberLogin};
   }
   function home(){
     if(window.XiaoweiRabbitStage)return window.XiaoweiRabbitStage.renderHome(rabbitCtx());
@@ -640,6 +776,7 @@
           <a href="#/dance">舞蹈舞台</a>
           <a href="#/cards">69 款小卡</a>
           <a href="#/club">软软与豆奶小屋</a>
+          <a href="#/pet">软软桌面宠物</a>
           <a href="#/wall">豆奶应援墙</a>
         </div>
       </div>
@@ -764,7 +901,10 @@
     $('#record').innerHTML=`<a class="media" href="${safe(v.url)}" ${ext}>${cover(match?.cover_url ? match : v)}</a><h2>${esc(v.title)}</h2><small>${pad(track+1)}　/　${pad(library.dances.length)}　　 ${esc(v.duration)}　·　 BILIBILI ↗</small>`;
     $('.tracklist').innerHTML=library.dances.map((item,i)=>`<button data-track="${i}" aria-pressed="${track===i}">${esc(item.title)}</button>`).join('');
   }
-  function submit(){return modules.renderSubmitPage(data,ui)}
+  function submit(){
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    return `<div id="submitMemberTip" class="xwr-member-banner" data-state="${logged?'logged':'guest'}" aria-label="投稿账号提示">${renderSubmitMemberTipHtml()}</div>${modules.renderSubmitPage(data,ui)}`;
+  }
   const legacyRoutes=new Set(['cards','cheer','club','wall']);
   // Stage in the final DOM position. Reparenting an iframe would reload it.
   function stageFeature(mode){
@@ -799,8 +939,9 @@
     const index=Object.keys(pages).indexOf(route);
     if(!(route==='home'&&page.querySelector('.boot-frame')))page.innerHTML=route==='home'?home():`
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
-      <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
+      <section class="${route}">${route==='archive'||route==='pet'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
     if(route==='home'){
+      mountNewYearHome();
       readingCredit=false;lastTailKey='';$('.credit-echo').replaceChildren();
       if(window.XiaoweiRabbitStage){
         window.XiaoweiRabbitStage.mount(page,rabbitCtx());
@@ -827,6 +968,7 @@
     }else window.XiaoweiPhotoQuality.warmTiles([]);
     if(route==='dance')paintDance();
     if(route==='voice')mountVoiceView();
+    if(route==='pet')mountPetView();
   }
   async function navigate(){
     const hash=location.hash.replace(/^#\/?/,'').split('?')[0];
@@ -836,7 +978,7 @@
         return;
       }
     }
-    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club',xwrBurrow:'home'})[hash]||hash;
+    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club',desktop:'pet',download:'pet','pet-download':'pet',xwrBurrow:'home'})[hash]||hash;
     const next=Object.hasOwn(pages,key)?key:'home';
     if(hash==='ruan'||hash==='diary')history.replaceState(null,'','#/club');
     const first=route===undefined,id=++navigationId;
@@ -872,6 +1014,7 @@
     const commit=()=>{
       if(id!==navigationId){incoming?.remove();return}
       if(route==='home'){
+        unmountNewYearHome();
         painting=false;
         window.XiaoweiRabbitStage?.unmount();
         const last=$('#photos .frame:last-child');
@@ -879,6 +1022,7 @@
         ++revision;
       }
       if(route==='voice')voiceController?.pause();
+      if(route==='pet')unmountPetView();
       activeFrame?.remove();activeFrame=incoming;
       route=next;sheet=featured=album=track=0;
       delete page.dataset.dirty;
@@ -905,6 +1049,7 @@
     const btn=e.target.closest('button');
     if(!btn)return;
     const d=btn.dataset;
+    if('openLogin' in d){openMemberLogin();return;}
     if('step' in d)change(+d.step);
     if('photo' in d)lightbox(+d.photo);
     if('track' in d){change(+d.track-track)}
@@ -933,8 +1078,10 @@
   });
   async function refresh(){
     if(document.hidden)return;
+    lastRefreshAt=Date.now();
     try{
       const r=await fetch('/api/cosmos/star/xiaowei',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      syncServerClock(r);
       if(!r.ok)throw Error();
       const fresh=await r.json();
       if(!fresh.star)throw Error();

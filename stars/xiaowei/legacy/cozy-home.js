@@ -12,7 +12,7 @@
   const room=document.createElement('section');room.id='cozy-home';
   room.innerHTML=`
     <div class="cozy-hero">
-      <div class="cozy-intro"><span class="cozy-eyebrow">软软的窗边小屋</span><h1>豆奶小家</h1><p>来陪陪软软，把每天的快乐收藏在小家里。</p><div class="cozy-date"><span>今日陪伴</span><b id="cozy-progress">0/3</b><progress id="cozy-meter" max="3" value="0"></progress></div><div class="cozy-balance">小鱼干 <strong id="cozy-coins">0</strong> 条</div></div>
+      <div class="cozy-intro"><span class="cozy-eyebrow">软软的窗边小屋</span><h1>豆奶小家</h1><p>来陪陪软软，把每天的快乐收藏在小家里。</p><div class="cozy-date"><span>今日陪伴</span><b id="cozy-progress">0/3</b><progress id="cozy-meter" max="3" value="0"></progress></div><div class="cozy-balance">小鱼干 <strong id="cozy-coins">0</strong> 条</div><div class="cozy-desktop-tip"><span>想关掉网页也能在电脑桌面摸软软？</span><button type="button" data-open-pet>下载桌面版 ↗</button></div></div>
       <div class="cozy-room" id="cozy-room"><div class="cozy-window"><div class="cozy-pane"></div></div><div class="cozy-curtain left"></div><div class="cozy-curtain right"></div><div class="cozy-glow"></div><div class="cozy-floor"></div>
         <div class="cozy-photo"><img id="cozy-cat" src="${assets}nap.webp" alt="窗边休息的软软" decoding="async"><span class="cozy-caption">软软 · 今日陪伴</span></div>
         <span class="cozy-plant" aria-hidden="true">🌿</span><span class="cozy-milk" aria-hidden="true">🥛</span><span class="cozy-paws" aria-hidden="true">🐾</span><div id="cozy-decor" aria-hidden="true"></div>
@@ -46,6 +46,11 @@
   };
   room.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
+    if('openPet' in b.dataset){
+      if(parent!==window)parent.postMessage({type:'xiaowei:navigate',route:'pet'},location.origin);
+      else location.hash='#/pet';
+      return;
+    }
     if(b.dataset.care){
       const care=b.dataset.care,pictures={pat:'hug.webp',feed:'idle.webp',play:'yawn.webp'};
       const messages={pat:'软软收到你的摸摸啦！',feed:'软软吃饱啦，开心地眯起眼睛。',play:'软软跟着毛线球转了一圈。'};

@@ -298,11 +298,11 @@ export const COSMETIC_CATALOG = Object.freeze([
   { id: 'badge-first-light', category: 'badge', obtain_type: 'shop', name: '初见星光', subtitle: '牛牛宇宙启程纪念', description: '记录你成为牛牛宇宙水友的第一枚勋章。', price: 25, rarity: '普通', icon: '★' },
   { id: 'badge-exam-master', category: 'badge', obtain_type: 'shop', name: '名场面通关者', subtitle: '居民认证考试纪念勋章', description: '纪念你在牛牛宇宙居民认证考试中的成绩。', price: 65, rarity: '稀有', icon: '◆' },
   { id: 'badge-double-core', category: 'badge', obtain_type: 'shop', name: '双核见证者', subtitle: '双核恒星特别纪念', description: '献给见证牛牛传媒双核故事的水友。', price: 120, rarity: '典藏', icon: '✪' },
-  { id: 'frame-egg', category: 'frame', obtain_type: 'shop', name: '铁蛋·紫焰', subtitle: '金紫珐琅蛋壳', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 80, rarity: '稀有', icon: '🥚' },
-  { id: 'frame-bull', category: 'frame', obtain_type: 'shop', name: '牛人·翡翠角', subtitle: '青金牛角星环', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 80, rarity: '稀有', icon: '🐮' },
+  { id: 'frame-egg', category: 'frame', obtain_type: 'shop', name: '铁蛋·紫焰', subtitle: '金紫珐琅蛋壳', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 80, rarity: '稀有', icon: '◈' },
+  { id: 'frame-bull', category: 'frame', obtain_type: 'shop', name: '牛人·翡翠角', subtitle: '青金牛角星环', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 80, rarity: '稀有', icon: '◇' },
   { id: 'frame-dual', category: 'frame', obtain_type: 'shop', name: '蛋牛·双核共振', subtitle: '双阵营交错光环', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 240, rarity: '典藏', icon: '✦' },
-  { id: 'nick-egg', category: 'nickname', obtain_type: 'shop', name: '铁蛋紫金', subtitle: '紫金渐变昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 55, rarity: '稀有', icon: '🥚' },
-  { id: 'nick-bull', category: 'nickname', obtain_type: 'shop', name: '牛人翡翠', subtitle: '翡翠青绿昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 55, rarity: '稀有', icon: '🐮' },
+  { id: 'nick-egg', category: 'nickname', obtain_type: 'shop', name: '铁蛋紫金', subtitle: '紫金渐变昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 55, rarity: '稀有', icon: '◈' },
+  { id: 'nick-bull', category: 'nickname', obtain_type: 'shop', name: '牛人翡翠', subtitle: '翡翠青绿昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 55, rarity: '稀有', icon: '◇' },
   { id: 'nick-rose', category: 'nickname', obtain_type: 'shop', name: '星河玫瑰', subtitle: '玫瑰紫蓝昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 85, rarity: '稀有', icon: '✦' },
   { id: 'nick-dual', category: 'nickname', obtain_type: 'shop', name: '双核虹彩', subtitle: '双核炫彩昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 160, rarity: '典藏', icon: '✧' },
   { id: 'nick-gold', category: 'nickname', obtain_type: 'shop', name: '恒星鎏金', subtitle: '金属金昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 110, rarity: '稀有', icon: '★' },
@@ -1885,6 +1885,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     return entry.until;
   }
 
+  const GLOBAL_PUBLIC_CLIP_FILTER_SQL =
+    "NOT (star_slug = 'huashengmi' AND (btrim(title) LIKE '[亲唱]%' OR btrim(title) LIKE '[语音]%'))";
+  const GLOBAL_PUBLIC_NOTE_FILTER_SQL =
+    "NOT (star_slug = 'huashengmi' AND (btrim(content) LIKE '[意见反馈]%' OR btrim(content) LIKE '[档案手账]%' OR btrim(content) LIKE '[档案手账投稿]%'))";
+
   async function buildCosmosHome() {
     const [
       { overview, byRoom },
@@ -1908,10 +1913,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       db.qAll(`
         SELECT id, star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick,
                bvid, description, play_count, pub_ts, source, member_verified, created_at
-        FROM clips WHERE status = 'approved'
+        FROM clips WHERE status = 'approved' AND ${GLOBAL_PUBLIC_CLIP_FILTER_SQL}
         ORDER BY featured DESC, COALESCE(NULLIF(pub_ts, 0), created_at) DESC, play_count DESC LIMIT 360
       `),
-      db.qGet("SELECT COUNT(*) AS c FROM clips WHERE status = 'approved'"),
+      db.qGet(`SELECT COUNT(*) AS c FROM clips WHERE status = 'approved' AND ${GLOBAL_PUBLIC_CLIP_FILTER_SQL}`),
       db.qAll(`
         SELECT id, star_slug, kind, title, image_url, aspect, tags, author_nick, downloads, likes, member_verified, created_at
         FROM gallery_items WHERE status = 'approved'
@@ -1919,7 +1924,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       `),
       db.qAll(`
         SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at, member_id
-        FROM wall_notes WHERE status = 'approved'
+        FROM wall_notes WHERE status = 'approved' AND ${GLOBAL_PUBLIC_NOTE_FILTER_SQL}
         ORDER BY pinned DESC, created_at DESC LIMIT 12
       `),
       typeof getLivePulse === 'function' ? Promise.resolve(getLivePulse()).catch(() => ({ chats: [], gifts: [] })) : Promise.resolve({ chats: [], gifts: [] }),
@@ -3079,7 +3084,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const lim = Math.max(6, Math.min(48, Number.parseInt(limit, 10) || 24));
     const offset = (pg - 1) * lim;
 
-    const where = ["status = 'approved'"];
+    const where = ["status = 'approved'", GLOBAL_PUBLIC_CLIP_FILTER_SQL];
     const params = [];
     if (filterStar) {
       where.push('star_slug = ?');
@@ -3097,7 +3102,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
     const [totRow, starCntRows, rows, profileRows] = await Promise.all([
       db.qGet(`SELECT COUNT(*) AS c FROM clips WHERE ${whereSql}`, ...params),
-      db.qAll("SELECT star_slug, COUNT(*) AS c FROM clips WHERE status = 'approved' GROUP BY star_slug"),
+      db.qAll(`SELECT star_slug, COUNT(*) AS c FROM clips WHERE status = 'approved' AND ${GLOBAL_PUBLIC_CLIP_FILTER_SQL} GROUP BY star_slug`),
       db.qAll(
         `SELECT id, star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick,
                 bvid, description, play_count, pub_ts, source, member_verified, created_at
@@ -4619,6 +4624,63 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (result.error) { sendJson(res, result.status || 400, { error: result.error }); return true; }
       coinLbCache.clear();
       sendJson(res, 200, { ok: true, ...result });
+      return true;
+    }
+
+    if (pathname === '/api/member/exam/report' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      const { ban } = await checkIpBanned(ip);
+      if (ban) { sendJson(res, 403, { error: '当前网络已被临时限制操作' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'exam_report', 10, 60 * 60 * 1000) || !checkRateLimit(ip, 'exam_report_ip', 30, 60 * 60 * 1000)) {
+        sendJson(res, 429, { error: '题目纠错提交过于频繁，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, 8 * 1024);
+      const questionId = safeStr(body.question_id, 48);
+      if (!/^v4-[A-Za-z0-9_-]{1,40}$/.test(questionId)) {
+        sendJson(res, 400, { error: '题目编号无效' });
+        return true;
+      }
+      const attemptId = safeStr(body.attempt_id, 64);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) {
+        sendJson(res, 400, { error: '考试记录编号无效' });
+        return true;
+      }
+      const reason = safeStr(body.reason, 240);
+      if (reason.length < 4) {
+        sendJson(res, 400, { error: '请填写至少 4 个字的纠错说明' });
+        return true;
+      }
+      const attempt = await db.qGet(
+        "SELECT id, level, questions_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",
+        attemptId, member.id
+      );
+      if (!attempt) { sendJson(res, 404, { error: '考试记录不存在或尚未交卷' }); return true; }
+      const storedQuestions = safeJsonParse(attempt.questions_json, []);
+      if (!Array.isArray(storedQuestions) || !storedQuestions.some((q) => q && q.id === questionId)) {
+        sendJson(res, 400, { error: '该题目不属于本场考试记录' });
+        return true;
+      }
+      const existing = await db.qGet(
+        "SELECT id FROM exam_question_reports WHERE member_id = ? AND question_id = ? AND status = 'open' LIMIT 1",
+        member.id, questionId
+      );
+      if (existing) {
+        sendJson(res, 409, { error: '你已提交过这道题的纠错反馈，站长正在核对中' });
+        return true;
+      }
+      const reporterNick = safeStr(member.display_name || member.huya_nick || member.username || '', 40);
+      const inserted = await db.qGet(
+        `INSERT INTO exam_question_reports (question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?) RETURNING id`,
+        questionId, String(attempt.level || ''), attemptId, member.id, reporterNick, reason, Date.now()
+      );
+      sendJson(res, 201, {
+        ok: true,
+        id: Number(inserted?.id || 0),
+        message: '已收到题目纠错反馈，核实后会更新题库',
+      });
       return true;
     }
 
@@ -6361,6 +6423,57 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    // 总站长专属：考题纠错反馈查看与状态处理
+    if (pathname === '/api/admin/exam/reports' && req.method === 'GET') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可查看考题纠错反馈' }); return true; }
+      const rawStatus = String(url.searchParams.get('status') || 'open').trim().toLowerCase();
+      const filterStatus = rawStatus === 'resolved' || rawStatus === 'all' ? rawStatus : 'open';
+      const [items, counts] = await Promise.all([
+        filterStatus === 'all'
+          ? db.qAll('SELECT id, question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at, resolved_at, resolved_by FROM exam_question_reports ORDER BY created_at DESC LIMIT 100')
+          : db.qAll('SELECT id, question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at, resolved_at, resolved_by FROM exam_question_reports WHERE status = ? ORDER BY created_at DESC LIMIT 100', filterStatus),
+        db.qGet("SELECT COUNT(*) FILTER (WHERE status = 'open')::int AS open_count, COUNT(*)::int AS total_count FROM exam_question_reports"),
+      ]);
+      sendJson(res, 200, {
+        status: filterStatus,
+        open_count: Number(counts?.open_count || 0),
+        total_count: Number(counts?.total_count || 0),
+        items: items || [],
+      });
+      return true;
+    }
+
+    const examReportMatch = pathname.match(/^\/api\/admin\/exam\/reports\/(\d+)$/);
+    if (examReportMatch && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可处理考题纠错反馈' }); return true; }
+      const reportId = Number(examReportMatch[1]);
+      const body = await readJsonBody(req, 4 * 1024);
+      const action = String(body.action || '').trim().toLowerCase();
+      if (!['resolve', 'reopen', 'delete'].includes(action)) {
+        sendJson(res, 400, { error: '不支持的操作类型' });
+        return true;
+      }
+      const existing = await db.qGet('SELECT id, question_id, status FROM exam_question_reports WHERE id = ?', reportId);
+      if (!existing) { sendJson(res, 404, { error: '纠错记录不存在' }); return true; }
+      const now = Date.now();
+      if (action === 'delete') {
+        await db.qRun('DELETE FROM exam_question_reports WHERE id = ?', reportId);
+      } else if (action === 'resolve') {
+        await db.qRun(
+          "UPDATE exam_question_reports SET status = 'resolved', resolved_at = ?, resolved_by = ? WHERE id = ?",
+          now, admin.username, reportId
+        );
+      } else {
+        await db.qRun(
+          "UPDATE exam_question_reports SET status = 'open', resolved_at = 0, resolved_by = '' WHERE id = ?",
+          reportId
+        );
+      }
+      await addAudit(admin, `exam_report_${action}`, 'exam_question_reports', reportId, `${existing.question_id}`);
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+
     // 总站长专属：全站顶部公告栏（首页 / 与数据中心 /data 同步展示）
     if (pathname === '/api/admin/site-notice' && req.method === 'GET') {
       if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可查看全站公告设置' }); return true; }
@@ -6592,6 +6705,63 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const result = await cleanupOrphanUploads(5 * 60 * 1000);
       await addAudit(admin, 'cleanup_uploads', 'uploads', 'all', `removed=${result.removed} freed=${result.freed_bytes}B`);
       sendJson(res, 200, { ok: true, ...result });
+      return true;
+    }
+
+    if (pathname === '/api/member/exam/report' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      const { ban } = await checkIpBanned(ip);
+      if (ban) { sendJson(res, 403, { error: '当前网络已被临时限制操作' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'exam_report', 10, 60 * 60 * 1000) || !checkRateLimit(ip, 'exam_report_ip', 30, 60 * 60 * 1000)) {
+        sendJson(res, 429, { error: '题目纠错提交过于频繁，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, 8 * 1024);
+      const questionId = safeStr(body.question_id, 48);
+      if (!/^v4-[A-Za-z0-9_-]{1,40}$/.test(questionId)) {
+        sendJson(res, 400, { error: '题目编号无效' });
+        return true;
+      }
+      const attemptId = safeStr(body.attempt_id, 64);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) {
+        sendJson(res, 400, { error: '考试记录编号无效' });
+        return true;
+      }
+      const reason = safeStr(body.reason, 240);
+      if (reason.length < 4) {
+        sendJson(res, 400, { error: '请填写至少 4 个字的纠错说明' });
+        return true;
+      }
+      const attempt = await db.qGet(
+        "SELECT id, level, questions_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",
+        attemptId, member.id
+      );
+      if (!attempt) { sendJson(res, 404, { error: '考试记录不存在或尚未交卷' }); return true; }
+      const storedQuestions = safeJsonParse(attempt.questions_json, []);
+      if (!Array.isArray(storedQuestions) || !storedQuestions.some((q) => q && q.id === questionId)) {
+        sendJson(res, 400, { error: '该题目不属于本场考试记录' });
+        return true;
+      }
+      const existing = await db.qGet(
+        "SELECT id FROM exam_question_reports WHERE member_id = ? AND question_id = ? AND status = 'open' LIMIT 1",
+        member.id, questionId
+      );
+      if (existing) {
+        sendJson(res, 409, { error: '你已提交过这道题的纠错反馈，站长正在核对中' });
+        return true;
+      }
+      const reporterNick = safeStr(member.display_name || member.huya_nick || member.username || '', 40);
+      const inserted = await db.qGet(
+        `INSERT INTO exam_question_reports (question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?) RETURNING id`,
+        questionId, String(attempt.level || ''), attemptId, member.id, reporterNick, reason, Date.now()
+      );
+      sendJson(res, 201, {
+        ok: true,
+        id: Number(inserted?.id || 0),
+        message: '已收到题目纠错反馈，核实后会更新题库',
+      });
       return true;
     }
 

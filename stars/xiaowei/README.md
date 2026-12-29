@@ -5,10 +5,17 @@
 ## 页面文件
 
 - `index.html`、`theme.css`、`theme.js`、`style.css`、`fusion-menu.css`、`rabbit-stage.css`、`rabbit-stage.js`、`app.js` 负责新版「0609 双面兔子洞剧场 × 月光胡萝卜草坡 × 日光/暖灯兔窝客厅」首页、统一浅/深色液态玫瑰雾主题（与白兔昼 / 黑兔夜双面舞台及日夜客厅联动）、兔形玻璃菜单、实时直播状态、精选切片/留言及内嵌页切换。
+- `pet-download.js`、`pet-download.css` 负责 `#/pet` 软软桌面宠物下载专页（按需加载，不增加首屏资源开销），包含可交互微型桌面预览窗（三形态切换、摸摸/拍爪模拟、全屏退让模拟）、设备平台识别与 4 平台安装包指引；下载入口统一指向永久蓝奏云文件夹外链（提取码 `0609`，支持一键复制并跳转），后续更新安装包只需替换文件夹内文件，无需重新发布网站。
 - `photo-manifest.js`、`photo-quality.js` 负责小唯写真与图库的分级响应式缩略图、取消陈旧滑动加载及按需解码（不再首屏全量预载全部大图）。
 - `legacy/`（`app.js`、`cloud-save.js`、`style.css`、`session.js`、`universe.js`、`universe.css`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
   > 维护注意：`stars/xiaowei/app.js`、`public/xiaowei-frame.html` 与 `server.mjs` 的 `xwFrames` 当前共享固定版本参数 `20261221-xw5`；主站已递归扫描分站文件，但内嵌模板仍采用固定白名单。不要改白名单 URL。修改内嵌资源时只更新受控模板的对应资源内容摘要版本，保持旧框架 URL 兼容。
 - `assets/` 存放小唯写真（含分级 WebP 缩略图）、软软形象、软软原声短片（H.264）与界面子集字体（许可见 `assets/OFL-*.txt`）。站内切片通过同源 `/api/bili-cover` 缓存代理获取原视频封面，失败展示标题占位，不直连外部图床。切片视频继续使用外链。
+
+## 2027 新年贺卡
+
+**触发时间：北京时间（东八区 UTC+8）`2026-12-31 00:00:00`（`2026-12-30T16:00:00Z`），以服务器时间为准。** `app.js` 复用已有同源 `GET /api/cosmos/star/xiaowei`（`cache: 'no-store'`）响应中的 HTTP `Date` 头并结合单调时钟 `performance.now()` 推进判断，不信任浏览器本地时间、不新增后端接口与额外请求；未到点或尚未拿到有效服务器时间前不显示入口、不打开弹窗、不请求跨年脚本与素材，已停留在首页的标签页会在到点时自动触发（切后台自动清理计时器，恢复前台重新校准）。隔离开发预览可访问 `http://127.0.0.1:3000/star/xiaowei?newyear=1`（仅 loopback 主机支持预览参数，公众站不能借此提前开启）；活动结束或紧急回退只需将 `NEW_YEAR_2027_ENABLED` 改为 `false`。
+
+启用后首页首次会话进入时按需加载独立 Shadow DOM 贺卡模块，并与主站白兔昼 / 黑兔夜主题及兔耳徽章视觉融合：右下悬浮兔耳回放胶囊与左下社交栏对称避让；原生开屏保持完整 16:9、不裁切，窗口余处由静态海报与兔耳星光延展；点击默认有声播放，可静音、跳过或故障降级，片尾/跳过经玫瑰金星光幕平滑过渡至贺卡封面；贺卡寄语采用与软软桌宠同源的 `xiaowei_v4_C_ref2_e8` 新版 AI 合成语音（约 7.25 秒，含 0.9 秒拆信幕启前奏），所有手写笔画、玫瑰金笔锋、署名小兔唤醒与边角烟花均按真实分句时间戳 1:1 同步，收起贺卡后平滑退场并轻闪回放胶囊。虎牙 ID 手填或通过原有 NNMemberUI 读取，不新增登录或网络接口。退出首页、隐藏标签页时停止媒体、笔迹动画或取消预准备。素材均同源，许可与署名见 `assets/new-year/credits.txt`；原有作者、深链、登录和投稿兼容性不变。维护者启用前实测 1440 / 390、Safari/内置浏览器、有声/静音/跳过/保存和账号切换；回退只需关闭开关。
 
 ## 在线与本机记录
 
@@ -16,7 +23,7 @@
 
 公开来信使用 `POST /api/cosmos/submit/wall`，点赞使用 `POST /api/cosmos/wall/<id>/like`。视频、图片与梗词分别使用仓库的 `clip`、`gallery`、`meme` 投稿接口。表情包通过图片接口提交。审核与公开范围遵循站内设置。仓库的轻量预览服务仅适合读操作。
 
-主壳接入公共登录组件 `/assets/member-ui.js`（兔耳菜单底栏提供账号登录/退出入口，并与内嵌页同源同步身份态）。**签到护照、69 款小卡卡册、豆奶便利店与秘密发现册**支持双模式：
+主壳接入公共登录组件 `/assets/member-ui.js`（顶栏菜单按钮左侧提供常驻轻量登录/账号状态胶囊，兔耳菜单底栏保留完整账号状态与退出入口，并与内嵌页同源同步身份态）。**签到护照、69 款小卡卡册、豆奶便利店与秘密发现册**支持双模式，并在对应首页客厅卡片、`#/cards` 说明区与卡册/抽卡弹窗、`#/club` 豆奶日常区域及护照/便利店/秘密发现册弹窗内提供就地登录与云同步提醒（未登录提示仅存本机并附一键去登录，已登录收敛为安静的云同步状态，旧后端降级时不误导催登）；`#/wall` 应援墙写信栏与 `#/submit` 投稿页亦同步提供认证徽章/装扮、跨设备点赞去重与投稿额度的轻量提醒（`#/wall` 仅被动接收父页 `xiaowei:member` 推送，不增加额外接口请求）：
 - **登录会员**：通过 `GET/POST /api/member/xiaowei-save` 同步至服务端会员云存档（按北京时间结算，抽卡与合成均在服务端完成）；空云端存档且检测到本机已有记录时，提供一次性「继承到云端」或「全新开始」选择（原数据保留在本机）；退出或切号立即清空旧账号内存态；若后端接口尚未部署（返回 404 或落入旧后端管理鉴权 401）自动降级为本机保存，不产生循环请求。
 - **未登录游客**：保持当前浏览器 `localStorage` 本地保存，不强制登录。每个当地日签到后获得累计签到天数乘以 7 的当日抽卡次数，同域同浏览器可接续旧版十张收藏与 V12 的 69 款小卡数量。
 
@@ -33,6 +40,7 @@
 | 小卡及写真 | `#collector`、`#book` |
 | 共建写真轮播及舞蹈作品 | `#encore` |
 | 来信与软软日记 | `#wall`、`#ruan` |
+| 软软桌面宠物下载 | `#/pet`（别名 `#/desktop`、`#/download`） |
 | 档案、切片与图库 | `#/archive`、`#/clips`、`#/gallery` |
 | 全部来信及投稿 | `#/wall`、`#/submit` |
 
@@ -48,9 +56,10 @@
 
 ## 豆奶小屋与声音工坊
 
-- 豆奶小屋继续使用受控 club frame，新增本机陪伴、小鱼干、房间装饰；不连接牛币账本。在豆奶小屋完成每日签到后，护照弹窗中的「去抽小卡」通过同源 `xiaowei:navigate` 消息跳转至 `#/cards`。
+- 豆奶小屋继续使用受控 club frame，新增本机陪伴、小鱼干、房间装饰；不连接牛币账本。在豆奶小屋完成每日签到后，护照弹窗中的「去抽小卡」通过同源 `xiaowei:navigate` 消息跳转至 `#/cards`；网页版软软互动菜单（`#petMenu`）、软软卡片与豆奶小家内均提供温和的桌面版下载入口，通过同源 `xiaowei:navigate` 跳转至 `#/pet`。
 - 切片标题与信息栏、舞蹈标题、豆奶小屋提示与便利店弹窗、抽卡合成/卡册弹窗及声音工坊动态状态与音序槽位均预留固定高度，避免文案换行导致页面上下弹动。
-- #/voice 是主视图按需加载的同源 JS 模块，不存在独立 HTML / 第三方 iframe。原视频仅外链；离开页面、后台标签页与 pagehide 均停止声音和节拍。CSS/JS 引用使用站点内容哈希，音频使用固定内容版本 `?v=3018bb728d7b`（音频更新时同步更换），导入剪辑只在本机内存。
+- #/voice 是主视图按需加载的同源 JS 模块，不存在独立 HTML / 第三方 iframe；进入路由时并行预载 `voice/style.css` 消除首屏无样式闪烁。原视频仅外链；离开页面、后台标签页与 pagehide 均停止声音和节拍。CSS/JS 引用使用站点内容哈希，音频使用固定内容版本 `?v=3018bb728d7b`（音频更新时同步更换），导入剪辑只在本机内存。
+- 声音工坊采用「同源 `<audio preload="none">` 同步直播 + Web Audio 同步手势解锁 / `audioSession.type='playback'`」双通道播放（无特效原声直接流式播放并绕过 iOS 静音键，特效与混音走 Web Audio 并带 12 秒超时与单段犬吠按需加载），顶部播放器提供醒目主色 `▶ 播放 / ■ 停止` 按钮，每个声音卡片展示 `▶` / 加载 / 播放中状态，移动端首屏紧凑直达声音按键，变声器点击特效卡即刻试听。
 - 保留原声按键、混音、变声、真实犬吠鼓机、匿名听力挑战与消消乐。
 
 首页首张写真由 HTML 响应式预载，轮播使用不超过原图真实分辨率的响应式候选（淘汰反向放大的 `-1440.webp`，高分屏直接加载原生高清原图，避免无意义像素膨胀与显存暴涨），切图逐张错峰解码并在前台空闲时仅低优先级预热下一组；页脚边缘过渡采用按四组写真预计算的静态多段 CSS 渐变，移除运行时 Canvas `getImageData` 同步回读；右图暗度改用不透明度叠加替代 `filter: brightness(.78)`；粉丝投稿图集与内嵌相册在网格按 `thumb_url` / `preview_url` 渲染，点开灯箱后渐进无损升级为完整原图 `image_url`；鼠标星光拖尾改为预渲染离屏贴图以去除每帧 `shadowBlur`，并移除 `#menu` 与 `#viewer::backdrop` 的全屏嵌套 `backdrop-filter`。投稿与内容脚本继续按需加载，前台空闲时预热内容，路由切换仅淡入当前视图。
@@ -58,14 +67,14 @@
 ## 统一主题与暗黑模式
 
 - 全站 11 个视图（主壳 6 页、声音工坊 Shadow DOM、4 个受控内嵌页）共用 `theme.css` 的 `--xwt-*` 语义色板、同心圆角阶梯（`8 / 12 / 16 / 24 / 999px`）与克制毛玻璃材质（仅用于顶栏、菜单、分段胶囊、弹窗与音频控件），并通过 `--sm-*` 映射自动适配 `#/submit` 公共投稿组件，不改动公共 `star-modules.css`。
-- `theme.js` 在 `<head>` 同步初始化，依据 `localStorage['xw.theme']` 与 `prefers-color-scheme` 在首帧前设置 `data-theme` 与随浅/深色同步的 `theme-color`，避免深色模式白屏闪烁；兔耳菜单底栏提供「自动 / 浅色 / 深色」三态切换，并通过同源 `postMessage` 与 `storage` 事件实时同步至内嵌 iframe 与声音工坊。`#/cheer` 保持沉浸式暗底舞台氛围；全站 11 个视图共用统一固定顶栏（桌面居中浮岛 `max-width: 1480px`、`height: 58px`；移动端贴顶安全区实色圆底栏 `height: 54px`，通过语义变量 `--xwr-header-mobile` 在浅/深色与子页路由间零误差适配，规避移动端 WebView 下 `transform`/`backdrop-filter`/`flex body` 固定栏合成重影与顶隙漏字），切页与滚屏均保持零抖动不拉伸；主菜单与顶栏右侧精准对齐，桌面端支持悬停按钮直接展开轻浮层（不锁滚、不跳屏）与点击固定双态，移动端及触控设备保持点击展开抽屉与背景滚动锁定，移动端提示胶囊落位底部安全区且无 `transform`/`backdrop-filter` 重影。
+- `theme.js` 在 `<head>` 同步初始化，依据 `localStorage['xw.theme']` 与 `prefers-color-scheme` 在首帧前设置 `data-theme` 与随浅/深色同步的 `theme-color`，避免深色模式白屏闪烁；兔耳菜单底栏提供「自动 / 浅色 / 深色」三态切换，并通过同源 `postMessage` 与 `storage` 事件实时同步至内嵌 iframe 与声音工坊。`#/cheer` 保持沉浸式暗底舞台氛围；全站 11 个视图共用统一固定顶栏（桌面居中浮岛 `max-width: 1480px`、`height: 58px`；移动端贴顶安全区实色圆底栏 `height: 54px`，通过语义变量 `--xwr-header-mobile` 在浅/深色与子页路由间零误差适配，规避移动端 WebView 下 `transform`/`backdrop-filter`/`flex body` 固定栏合成重影与顶隙漏字），切页与滚屏均保持零抖动不拉伸；主菜单与顶栏右侧精准对齐，桌面端支持悬停按钮直接展开轻浮层（不锁滚、不跳屏）与点击固定双态，移动端及触控设备保持点击展开抽屉与背景滚动锁定，移动端提示胶囊落位底部安全区且无 `transform`/`backdrop-filter` 重影；全站 `theme.css`、剧场草坡热区与声音工坊 Shadow DOM 统一关闭移动端默认 `-webkit-tap-highlight-color` 并为首屏空白投喂区启用 `touch-action: manipulation`（`cursor: pointer` 仅限精确鼠标指针），规避 Android 微信/WebView 点击空白处整屏闪蓝与双击缩放延迟。
 
 ## 失败与空状态及本地验收
 
 - **失败与空状态**：`GET /api/cosmos/star/xiaowei` 超时或异常时保留本地 `source-content.js` 切片与来信数据，直播徽标显示「直播状态暂未同步」；同源 `/api/bili-cover` 失败时显示 `.original-cover-missing` 标题占位，不降级直连 `*.hdslb.com`；图集某分类为空时展示「暂无图片」提示；内嵌帧加载超时或失败时回退原路由并弹出提示。
 - **0609 双面兔子洞剧场与日夜兔窝客厅**：首屏以「大画幅兔耳穹顶主画框 + 怀表幕绳」为核心交互，拉动怀表幕绳或点击镜面翻牌触发圆形兔洞虹膜转场并联动 `window.XiaoweiTheme` 在「白兔昼面（`light`）」与「黑兔夜面（`dark`）」间同步切换全站外观；PC 宽屏（`1480px~1500px` 舞台）在中央放大主画框旁同步呈现 2 幅错落拱形陪展写真（窄桌面展示 1 幅，移动端自动收纳），点击即可切进中央主展并与底部 4 格胶片控制条、`#viewer` 无损大图灯箱实时联动；首屏底部直接融合互动兔兔草坡（随昼夜切换柔粉糖霜山坡与夜色月光山坡，无需下滚即可在首屏看到 3 只弹跳小兔，点击首屏任意空白区域、草坡或底部胶囊即可从点击位置掉落胡萝卜并吸引小兔奔赴进食与弹出小唯弹幕气泡，带 `IntersectionObserver`、`ResizeObserver`、`document.hidden` 与 `prefers-reduced-motion` 停帧守卫，并与下方客厅底色无缝衔接）；下方 6 间拱室客厅随浅/深色自动切换「日光兔窝（奶油玫瑰拱室）」与「地下暖灯兔窝（深梅丝绒暖灯）」，同步更新文案、侧边社交条与共建页脚，承接真实热门切片（同源 `/api/bili-cover`）、精选认证豆奶来信、本机 69 小卡收集进度与软软小鱼干进度，并直达全部 11 个子路由。
 - **自动化验证**：在仓库根目录运行：
-  - `node --check stars/xiaowei/app.js stars/xiaowei/rabbit-stage.js stars/xiaowei/photo-quality.js stars/xiaowei/theme.js stars/xiaowei/legacy/cloud-save.js stars/xiaowei/legacy/app.js stars/xiaowei/legacy/universe.js stars/xiaowei/legacy/embed.js stars/xiaowei/legacy/cozy-home.js stars/xiaowei/voice/module.js`
+  - `node --check stars/xiaowei/app.js stars/xiaowei/pet-download.js stars/xiaowei/rabbit-stage.js stars/xiaowei/photo-quality.js stars/xiaowei/theme.js stars/xiaowei/legacy/cloud-save.js stars/xiaowei/legacy/app.js stars/xiaowei/legacy/universe.js stars/xiaowei/legacy/embed.js stars/xiaowei/legacy/cozy-home.js stars/xiaowei/voice/module.js`
   - `node --test tests/xiaowei-compat.test.mjs tests/xiaowei-voice-review.test.mjs`
   - `git diff --check`
-- **桌面与手机验收**：运行 `node dev-preview.mjs` 打开 `http://127.0.0.1:3000/star/xiaowei`，分别在桌面 `1440×900`、窄桌面 `1000×900` 与移动 `390×844` 下切换浅色/深色外观，核查全部 11 个子路由直达深链（含 `#/home`、`#/archive`、`#/clips`、`#/gallery`、`#/dance`、`#/cards`、`#/cheer`、`#/club`、`#/wall`、`#/voice`、`#/submit`）、主菜单滚动锁、图集竖图与粉丝投稿灯箱、609 大秀暂停与退出、无横向溢出与控制台零报错。
+- **桌面与手机验收**：运行 `node dev-preview.mjs` 打开 `http://127.0.0.1:3000/star/xiaowei`，分别在桌面 `1440×900`、窄桌面 `1000×900` 与移动 `390×844` 下切换浅色/深色外观，核查全部 12 个子路由直达深链（含 `#/home`、`#/archive`、`#/clips`、`#/gallery`、`#/dance`、`#/cards`、`#/cheer`、`#/club`、`#/pet`、`#/wall`、`#/voice`、`#/submit`）、主菜单滚动锁、桌面宠物下载页交互与复制提取码、网页版软软提醒跳转、图集竖图与粉丝投稿灯箱、609 大秀暂停与退出、无横向溢出与控制台零报错。

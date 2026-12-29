@@ -69,6 +69,7 @@
     zoom: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8v6M8 11h6"/></svg>',
     watch: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17.5" r="9"/><path d="M16 12.5v5l3.5 2"/><path d="M12.5 5.4c-.8-2.2-2.6-2.4-2.8-.6-.2 1.5.8 3.2 2.2 4M19.5 5.4c.8-2.2 2.6-2.4 2.8-.6.2 1.5-.8 3.2-2.2 4"/></svg>',
     carrot: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 15.5 6.5a2.8 2.8 0 0 1 4 4L9 19a1.4 1.4 0 0 1-2-2Z"/><path d="M16 6V2.5M18 8h3.5"/></svg>',
+    desktop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16.5V20"/></svg>',
   };
 
   let mounted = false;
@@ -170,6 +171,25 @@
       .join('')}</div>`;
   }
 
+  function renderCloudHint(ctx, kind) {
+    const logged = Boolean(ctx?.member?.logged_in && ctx?.member?.member?.id);
+    const esc = ctx?.esc || ((v) => String(v ?? ''));
+    const name = esc(ctx?.memberName || '水友');
+    if (kind === 'cards') {
+      return logged
+        ? `<div class="xwr-cloud-hint" data-cloud-room="cards" data-logged="1"><span>☁ 已登录（${name}），69 款小卡与签到已开启云端同步</span></div>`
+        : '<div class="xwr-cloud-hint" data-cloud-room="cards" data-logged="0"><span>未登录仅存本机，登录后可云端保存进度</span><button type="button" class="xwr-cloud-hint-btn" data-open-login>去登录 →</button></div>';
+    }
+    if (kind === 'club') {
+      return logged
+        ? '<div class="xwr-cloud-hint" data-cloud-room="club" data-logged="1"><span>☁ 护照、便利店与秘密册已开启云同步（小鱼干保存在本机）</span></div>'
+        : '<div class="xwr-cloud-hint" data-cloud-room="club" data-logged="0"><span>护照签到、便利店与秘密册登录后可云端保存</span><button type="button" class="xwr-cloud-hint-btn" data-open-login>去登录 →</button></div>';
+    }
+    return logged
+      ? `<div class="xwr-cloud-hint" data-cloud-room="wall" data-logged="1"><span>☁ 已登录：${name} · 留言自动同步认证徽章与装扮</span></div>`
+      : '<div class="xwr-cloud-hint" data-cloud-room="wall" data-logged="0"><span>游客可直接留言；登录并绑定虎牙可带认证徽章与装扮</span><button type="button" class="xwr-cloud-hint-btn" data-open-login>去登录 →</button></div>';
+  }
+
   function renderHome(ctx) {
     const mode = getMode();
     const cfg = SETS[mode];
@@ -221,6 +241,7 @@
 
               <div class="xwr-cta-row">
                 <button class="xwr-btn xwr-btn-primary" id="xwrFlipBtn" type="button">${SVG.flip}<span>${cfg.flipLabel}</span></button>
+                <a class="xwr-btn xwr-btn-pet" href="#/pet">${SVG.desktop}<span>下载桌面宠物</span></a>
                 <a class="xwr-btn xwr-btn-ghost" href="#xwrBurrow">${SVG.down}<span id="xwrBurrowCta">${cfg.burrowCta}</span></a>
               </div>
             </div>
@@ -361,7 +382,7 @@
                 </div>
                 <div>
                   <h3 class="xwr-room-title">0609 魔术抽卡屋</h3>
-                  <p class="xwr-room-desc">69 款双子限定小卡、重复卡合成与星图收藏，本机图鉴进度实时同步。</p>
+                  <p class="xwr-room-desc">69 款双子限定小卡、重复卡合成与星图收藏，支持本机游玩与登录后云端同步。</p>
                 </div>
                 <div class="xwr-card-preview">
                   <a class="xwr-card-foil" href="#/cards" aria-label="前往抽小卡">
@@ -375,6 +396,7 @@
                     </div>
                   </div>
                 </div>
+                <div id="xwrRoomCloudCards">${renderCloudHint(ctx, 'cards')}</div>
               </div>
 
               <div class="xwr-room xwr-span-7">
@@ -395,11 +417,14 @@
               <div class="xwr-room xwr-span-5">
                 <div class="xwr-room-top">
                   <span class="xwr-room-tag">ROOM 04 · RUANRUAN &amp; CLUB</span>
-                  <a class="xwr-room-go" href="#/club">进豆奶小屋 →</a>
+                  <div class="xwr-quick-links">
+                    <a href="#/pet">下载桌宠 ↗</a>
+                    <a href="#/club">进豆奶小屋 →</a>
+                  </div>
                 </div>
                 <div>
                   <h3 class="xwr-room-title">软软与豆奶小屋</h3>
-                  <p class="xwr-room-desc">窗边陪软软玩耍、攒小鱼干布置房间、每日签到护照与人生四格。</p>
+                  <p class="xwr-room-desc">窗边陪软软玩耍、攒小鱼干布置房间、每日签到护照与人生四格，也支持把软软请到电脑桌面常驻。</p>
                 </div>
                 <div class="xwr-club-row">
                   <a class="xwr-club-photo" href="#/club" aria-label="前往软软与豆奶小屋">
@@ -410,10 +435,11 @@
                     <div class="xwr-chips">
                       <span class="xwr-chip">护照签到</span>
                       <span class="xwr-chip">软软陪伴</span>
-                      <span class="xwr-chip">人生四格</span>
+                      <a class="xwr-chip xwr-chip-pet" href="#/pet">电脑桌面版 ↗</a>
                     </div>
                   </div>
                 </div>
+                <div id="xwrRoomCloudClub">${renderCloudHint(ctx, 'club')}</div>
               </div>
 
               <div class="xwr-room xwr-span-5">
@@ -451,6 +477,7 @@
                   <a href="#/archive">小唯档案</a>
                   <a href="#/submit">水友投稿</a>
                 </div>
+                <div id="xwrRoomCloudWall">${renderCloudHint(ctx, 'wall')}</div>
               </div>
             </div>
           </div>
@@ -1366,6 +1393,17 @@
     scheduleAuto();
   }
 
+  function updateMember(appCtx) {
+    if (!mounted || !hostRoot) return;
+    context = appCtx;
+    const cardsSlot = hostRoot.querySelector('#xwrRoomCloudCards');
+    const clubSlot = hostRoot.querySelector('#xwrRoomCloudClub');
+    const wallSlot = hostRoot.querySelector('#xwrRoomCloudWall');
+    if (cardsSlot) cardsSlot.innerHTML = renderCloudHint(appCtx, 'cards');
+    if (clubSlot) clubSlot.innerHTML = renderCloudHint(appCtx, 'club');
+    if (wallSlot) wallSlot.innerHTML = renderCloudHint(appCtx, 'wall');
+  }
+
   function updateDynamic(appCtx) {
     if (!mounted || !hostRoot) return;
     context = appCtx;
@@ -1373,6 +1411,7 @@
     const notesEl = hostRoot.querySelector('#xwrBurrowNotes');
     if (clipsEl) clipsEl.innerHTML = renderClipsMarkup(appCtx);
     if (notesEl) notesEl.innerHTML = renderNotesMarkup(appCtx);
+    updateMember(appCtx);
   }
 
   function step(dir) {
@@ -1415,6 +1454,7 @@
     renderHome,
     mount,
     updateDynamic,
+    updateMember,
     step,
     togglePause,
     unmount,
