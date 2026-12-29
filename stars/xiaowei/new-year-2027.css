@@ -752,3 +752,265 @@ body::before{background:radial-gradient(circle at 7% 17%,#ffe0a84d 0 1px,transpa
  @keyframes xwr-v35-gold{0%{opacity:.2}38%{opacity:1;filter:drop-shadow(0 0 12px #ffe0a6e6)}100%{opacity:.92}}
 }
 @media(prefers-reduced-motion:reduce){.xwr-welcome-poster,.xwr-ceremonial-stage{transition:none}.xwr-arrival .xwr-ceremonial-stage{animation:none}}
+
+/* V36 · 0609 Rabbit-Hole Theater × 2027 New Year cohesive fusion.
+   Unifies theme-aware floating rabbit-ear pill, iris handoff, living cover motion,
+   synchronized rose-gold nib glow, animated rabbit sign-off, and smooth closing. */
+.xwr-bunny-crest,.xwr-seal-bunny{display:block;width:100%;height:100%;overflow:visible}
+
+/* 1) Homepage floating replay pill — bottom-right above meadow bar (clears 投喂胡萝卜 & left social dock) */
+.xwr-newyear-entry{
+  left:auto;right:clamp(16px,2.2vw,28px);bottom:calc(66px + env(safe-area-inset-bottom));
+  width:auto;max-width:min(248px,calc(100vw - 28px));min-height:42px;
+  gap:8px;padding:7px 14px 7px 10px;border-radius:999px;
+  border:1px solid rgba(248,214,168,.78);
+  background:linear-gradient(135deg,rgba(164,50,90,.92),rgba(104,26,58,.94));
+  color:#fff3da;
+  box-shadow:0 10px 28px -8px rgba(72,18,44,.42),0 0 0 1px rgba(255,235,204,.22) inset,0 0 22px rgba(235,148,176,.22);
+  backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);
+  position:fixed;overflow:hidden;isolation:isolate;
+  transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s ease,border-color .28s ease,background .35s ease;
+}
+:host([data-theme="dark"]) .xwr-newyear-entry{
+  border-color:rgba(246,210,158,.62);
+  background:linear-gradient(135deg,rgba(116,40,76,.92),rgba(48,20,42,.95));
+  box-shadow:0 12px 32px -8px rgba(8,3,14,.68),0 0 0 1px rgba(255,226,184,.16) inset,0 0 24px rgba(242,130,174,.2);
+}
+.xwr-newyear-entry::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:linear-gradient(110deg,transparent 26%,rgba(255,236,196,.38) 50%,transparent 74%);
+  transform:translateX(-110%);
+}
+.xwr-entry-bunny{
+  width:24px;height:20px;flex:0 0 24px;display:grid;place-items:center;
+  color:#ffe3b2;filter:drop-shadow(0 1px 4px rgba(255,202,140,.45));
+  transition:transform .3s cubic-bezier(.22,1,.36,1);
+}
+.xwr-newyear-entry .xwr-invite-writing{width:auto;height:22px;max-height:22px}
+@media(hover:hover) and (pointer:fine){
+  .xwr-newyear-entry:hover{
+    transform:translateY(-3px) scale(1.02);
+    border-color:#ffe7be;
+    box-shadow:0 14px 34px -8px rgba(76,18,48,.52),0 0 0 1px rgba(255,240,210,.38) inset,0 0 28px rgba(245,168,194,.36);
+  }
+  .xwr-newyear-entry:hover .xwr-entry-bunny{transform:rotate(-7deg) translateY(-1px) scale(1.08)}
+  .xwr-newyear-entry:hover::after{opacity:1;transition:transform .72s ease,opacity .2s ease;transform:translateX(110%)}
+}
+.xwr-newyear-entry:active{transform:translateY(0) scale(.98)}
+@media(max-width:600px){
+  .xwr-newyear-entry{
+    right:12px;left:auto;bottom:calc(58px + env(safe-area-inset-bottom));
+    padding:6px 12px 6px 9px;gap:6px;min-height:38px;
+  }
+  .xwr-entry-bunny{width:20px;height:17px;flex-basis:20px}
+  .xwr-newyear-entry .xwr-invite-writing{height:18px;max-height:18px}
+}
+
+/* 2) Opening Splash — cohesive rabbit-ear crest, drifting starlight, silky iris handoff */
+.xwr-stage-bunny{
+  position:absolute;left:50%;top:max(10px,calc((100% - var(--xwr-fit-h)) / 2 - 20px));
+  transform:translateX(-50%);width:42px;height:34px;z-index:5;pointer-events:none;
+  color:#ffe3b2;filter:drop-shadow(0 2px 10px rgba(245,176,136,.52));
+  opacity:0;transition:opacity .38s ease,transform .45s cubic-bezier(.22,1,.36,1);
+}
+.xwr-arrival .xwr-stage-bunny{opacity:.92}
+.xwr-intro-finish .xwr-stage-bunny{opacity:0;transform:translateX(-50%) scale(1.12)}
+@media(max-height:540px){.xwr-stage-bunny{display:none}}
+
+.xwr-intro-stars{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .4s ease}
+.xwr-arrival .xwr-intro-stars{opacity:1}
+.xwr-intro-finish .xwr-intro-stars{opacity:0}
+.xwr-intro-stars span{
+  position:absolute;width:10px;height:10px;
+  clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);
+  background:radial-gradient(circle,#fff9e6 20%,#f6b9cc 85%);
+  opacity:.5;
+}
+.xwr-intro-stars span:nth-child(1){top:9%;left:11%;width:12px;height:12px}
+.xwr-intro-stars span:nth-child(2){top:15%;right:16%;width:9px;height:9px}
+.xwr-intro-stars span:nth-child(3){bottom:13%;left:14%;width:11px;height:11px}
+.xwr-intro-stars span:nth-child(4){bottom:10%;right:12%;width:13px;height:13px}
+.xwr-intro-stars span:nth-child(5){top:46%;left:4%;width:8px;height:8px}
+.xwr-intro-stars span:nth-child(6){top:54%;right:4%;width:9px;height:9px}
+
+.xwr-invitation-bunny{
+  width:24px;height:20px;flex:0 0 24px;display:grid;place-items:center;
+  color:#ffe9c2;opacity:.92;filter:drop-shadow(0 1px 5px rgba(255,204,150,.48));
+  transition:transform .28s cubic-bezier(.22,1,.36,1);
+}
+@media(hover:hover) and (pointer:fine){
+  .xwr-invitation:hover .xwr-invitation-bunny{transform:rotate(7deg) scale(1.1)}
+}
+@media(max-width:420px){.xwr-invitation-bunny{width:20px;height:17px;flex-basis:20px}}
+
+.xwr-handoff-veil{
+  position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;
+  background:
+    radial-gradient(circle at 50% 48%,rgba(255,232,196,.42) 0%,rgba(218,118,154,.24) 38%,rgba(54,18,40,.84) 78%),
+    linear-gradient(145deg,rgba(78,24,52,.55),rgba(36,12,28,.82));
+  transition:opacity .32s cubic-bezier(.22,.8,.28,1);
+}
+.xwr-newyear-intro .xwr-newyear-sound,
+.xwr-newyear-intro .xwr-skip{
+  transition:opacity .24s ease,transform .24s ease,background .22s ease,border-color .22s ease;
+}
+.xwr-newyear-intro .xwr-intro-glow{
+  transition:opacity .28s cubic-bezier(.22,.8,.28,1);
+}
+.xwr-intro-finish .xwr-intro-glow{opacity:1}
+.xwr-intro-finish .xwr-handoff-veil{opacity:1}
+.xwr-intro-finish .xwr-newyear-sound,
+.xwr-intro-finish .xwr-skip,
+.xwr-intro-finish .xwr-newyear-play{opacity:0!important;pointer-events:none;transform:translateY(-6px)}
+.xwr-intro-finish .xwr-ceremonial-stage,
+.xwr-intro-finish .xwr-intro-frame{opacity:0;transition:opacity .24s ease}
+
+/* 3) Greeting Card Cover — Rose-Plum Velvet + Champagne Gold + Living Motion */
+.xwr-letter{
+  border-radius:18px;
+  border:1px solid rgba(248,214,158,.78);
+  box-shadow:0 0 0 2px #4d132b,0 0 0 4px rgba(242,194,132,.36),0 28px 86px rgba(22,4,16,.78),0 0 72px rgba(242,138,176,.22);
+}
+.xwr-letter::backdrop{
+  background:
+    radial-gradient(ellipse at 50% 34%,rgba(222,126,158,.24),transparent 62%),
+    linear-gradient(135deg,rgba(44,15,36,.68),rgba(24,8,22,.78)),
+    var(--xwr-handoff-image,none) center/contain no-repeat,
+    #31162b;
+  transition:opacity .26s ease;
+}
+.xwr-letter.xwr-closing{
+  pointer-events:none;
+  animation:xwr-v36-card-leave .26s cubic-bezier(.4,0,.8,.6) forwards!important;
+}
+.xwr-letter.xwr-closing::backdrop{opacity:0}
+.xwr-cover{
+  background:
+    radial-gradient(ellipse at 50% 6%,rgba(255,212,172,.34),transparent 42%),
+    radial-gradient(ellipse at 14% 84%,rgba(240,122,162,.22),transparent 46%),
+    radial-gradient(ellipse at 88% 72%,rgba(222,148,118,.22),transparent 46%),
+    linear-gradient(142deg,#b03f58 0%,#862448 38%,#541634 74%,#340e24 100%);
+}
+.xwr-cover .xwr-envelope svg{
+  transition:transform .36s cubic-bezier(.22,1,.36,1),filter .36s ease;
+}
+@media(hover:hover) and (pointer:fine){
+  .xwr-cover .xwr-envelope:hover svg{
+    transform:rotate(2.2deg) translateY(-3px) scale(1.035);
+    filter:drop-shadow(0 8px 16px rgba(255,212,148,.34));
+  }
+}
+.xwr-letter .xwr-listen{
+  position:relative;overflow:hidden;
+  background:linear-gradient(112deg,#e6ba7d 0%,#fff4d2 28%,#f7d69e 58%,#f4c792 100%);
+  color:#5b1a34;border:1px solid #fff5db;
+  box-shadow:0 8px 22px rgba(42,6,22,.56),0 0 0 3px rgba(246,204,148,.24),inset 0 1px 0 #fffef2;
+  transition:transform .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease,filter .24s ease;
+}
+.xwr-letter .xwr-listen::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:linear-gradient(112deg,transparent 24%,rgba(255,255,255,.55) 49%,transparent 72%);
+  transform:translateX(-115%);
+}
+@media(hover:hover) and (pointer:fine){
+  .xwr-letter .xwr-listen:hover:not(:disabled){
+    transform:translateY(-2px) scale(1.02);filter:brightness(1.04);
+    box-shadow:0 12px 28px rgba(42,6,22,.62),0 0 0 4px rgba(250,214,162,.36),0 0 24px rgba(255,204,142,.38);
+  }
+  .xwr-letter .xwr-listen:hover:not(:disabled)::after{opacity:1;transition:transform .68s ease;transform:translateX(115%)}
+}
+
+/* 4) Ceremonial Seal & Theater Curtains — synced to 900ms voice lead-in */
+.xwr-seal-flare{
+  display:grid;place-items:center;
+  background:radial-gradient(circle at 31% 22%,#f2b4a4,#b9445c 38%,#762144 74%,#46122c);
+  border:3px double #f5d39e;
+  box-shadow:0 0 0 4px rgba(244,196,142,.26),0 8px 22px rgba(34,8,24,.64),0 0 28px rgba(248,186,136,.42);
+}
+.xwr-seal-flare::after{display:none}
+.xwr-seal-bunny{
+  width:56%;height:56%;color:#ffefc9;
+  filter:drop-shadow(0 1px 4px rgba(84,18,40,.45));
+}
+.xwr-ceremony .xwr-panel{
+  background:
+    radial-gradient(ellipse at 38% 14%,rgba(246,184,158,.36),transparent 48%),
+    linear-gradient(135deg,#9f3955,#6b2243 52%,#3f132c 96%);
+}
+
+/* 5) Stationery Nib Glow, Live Soundwave, and Rabbit Sign-Off */
+.xwr-writing .xwr-nib-glow{
+  stroke:#f494b4;stroke-width:7.2;stroke-opacity:.4;stroke-linecap:round;stroke-linejoin:round;fill:none;
+}
+.xwr-writing .xwr-nib-gold{
+  stroke:#ffd978;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;fill:none;
+  filter:drop-shadow(0 0 2px #ffca52) drop-shadow(0 0 4px rgba(245,152,182,.55));
+}
+.xwr-voice-status{display:inline-flex;align-items:center;gap:7px;min-height:22px}
+.xwr-wave{display:none;align-items:flex-end;gap:2.5px;height:12px;width:14px}
+.xwr-wave span{display:block;width:2.5px;height:4px;border-radius:99px;background:linear-gradient(180deg,#d84f78,#c48844);transform-origin:bottom}
+.xwr-letter.is-speaking .xwr-wave{display:inline-flex}
+.xwr-rabbit-sign{transform-box:fill-box;transform-origin:50% 82%}
+.xwr-letter.reading .xwr-art:not(.xwr-rabbit-awake) .xwr-rabbit-sign{opacity:.22;transform:translateY(5px) scale(.93);transition:opacity .45s ease,transform .55s cubic-bezier(.22,1.25,.36,1)}
+.xwr-letter.reading .xwr-art.xwr-rabbit-awake .xwr-rabbit-sign{opacity:1;transform:none}
+
+@media(prefers-reduced-motion:no-preference){
+  .xwr-newyear-intro[open]{animation:xwr-v36-stage-in .34s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-newyear-entry:not([hidden]){animation:xwr-v36-pill-in .52s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-newyear-entry.xwr-entry-pulse{animation:xwr-v36-pill-pulse 1.25s cubic-bezier(.22,1,.36,1)}
+  .xwr-intro-stars span{animation:xwr-v36-twinkle 3.4s ease-in-out infinite alternate}
+  .xwr-intro-stars span:nth-child(2n){animation-duration:4.1s;animation-delay:.7s}
+  .xwr-intro-stars span:nth-child(3n){animation-duration:2.9s;animation-delay:1.3s}
+  .xwr-arrival .xwr-invitation{animation:xwr-v36-invite-in .62s .12s cubic-bezier(.16,1,.3,1) backwards}
+
+  .xwr-letter[open]{animation:xwr-v36-card-arrive .5s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-letter.xwr-from-intro[open]{animation:xwr-v36-card-handoff .58s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-letter[open]:not(.reading) .xwr-lantern{animation:xwr-v27-lantern 1.1s .1s cubic-bezier(.18,.8,.25,1) both,xwr-v36-lantern-sway 5.8s 1.2s ease-in-out infinite alternate}
+  .xwr-letter[open]:not(.reading) .xwr-lantern:nth-child(2){animation:xwr-v27-lantern 1.15s .22s cubic-bezier(.18,.8,.25,1) both,xwr-v36-lantern-sway 6.6s 1.35s ease-in-out infinite alternate-reverse}
+  .xwr-letter[open]:not(.reading) .xwr-envelope{animation:xwr-v24-envelope .78s .14s cubic-bezier(.16,1,.3,1) both,xwr-v36-env-float 4.8s 1.05s ease-in-out infinite}
+  .xwr-letter[open]:not(.reading) .xwr-year{animation:xwr-v36-stagger .52s .06s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-letter[open]:not(.reading) .xwr-greeting{animation:xwr-v36-stagger .52s .18s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-letter[open]:not(.reading) .xwr-address{animation:xwr-v36-stagger .52s .24s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-letter[open]:not(.reading) .xwr-listen{animation:xwr-v36-stagger .52s .3s cubic-bezier(.16,1,.3,1) backwards}
+  .xwr-letter[open]:not(.reading) .xwr-silent{animation:xwr-v36-stagger .52s .36s cubic-bezier(.16,1,.3,1) backwards}
+
+  .xwr-letter.xwr-opening .xwr-ceremony{animation:xwr-v28-release .94s ease-out both}
+  .xwr-opening .xwr-panel:first-child{animation-duration:.82s;animation-delay:.06s}
+  .xwr-opening .xwr-panel:nth-child(2){animation-duration:.82s;animation-delay:.06s}
+  .xwr-opening .xwr-seal-flare{animation:xwr-v24-seal .54s ease-out both}
+  .xwr-opening .xwr-ceremony-ring{animation:xwr-v29-halo .72s .04s cubic-bezier(.18,.62,.26,1) both}
+  .xwr-letter.reading .xwr-paper{animation:xwr-v28-paper .72s .04s cubic-bezier(.16,1,.3,1) both}
+
+  .xwr-letter.reading .xwr-art.xwr-rabbit-awake .xwr-rabbit-sign{animation:xwr-v36-rabbit-hop .72s cubic-bezier(.22,1.25,.36,1) both}
+  .xwr-letter.is-speaking .xwr-wave span:nth-child(1){animation:xwr-v36-wave .82s ease-in-out infinite}
+  .xwr-letter.is-speaking .xwr-wave span:nth-child(2){animation:xwr-v36-wave .68s .16s ease-in-out infinite}
+  .xwr-letter.is-speaking .xwr-wave span:nth-child(3){animation:xwr-v36-wave .76s .32s ease-in-out infinite}
+
+  @keyframes xwr-v36-stage-in{from{opacity:0;transform:scale(1.018)}to{opacity:1;transform:none}}
+  @keyframes xwr-v36-pill-in{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+  @keyframes xwr-v36-pill-pulse{
+    0%{box-shadow:0 10px 28px -8px rgba(72,18,44,.42),0 0 0 0 rgba(250,210,162,.62)}
+    45%{transform:translateY(-3px) scale(1.04);box-shadow:0 14px 32px -6px rgba(84,22,52,.52),0 0 0 10px rgba(250,210,162,0)}
+    100%{transform:none;box-shadow:0 10px 28px -8px rgba(72,18,44,.42),0 0 0 0 rgba(250,210,162,0)}
+  }
+  @keyframes xwr-v36-twinkle{0%{opacity:.22;transform:scale(.76) rotate(0deg)}100%{opacity:.88;transform:scale(1.18) rotate(22deg)}}
+  @keyframes xwr-v36-invite-in{from{opacity:0;filter:brightness(1.06)}to{opacity:1;filter:none}}
+  @keyframes xwr-v36-card-arrive{from{opacity:0;transform:translateY(16px) scale(.962)}to{opacity:1;transform:none}}
+  @keyframes xwr-v36-card-handoff{0%{opacity:0;transform:translateY(20px) scale(.945);filter:brightness(1.08)}55%{opacity:1}100%{opacity:1;transform:none;filter:none}}
+  @keyframes xwr-v36-card-leave{from{opacity:1;transform:none}to{opacity:0;transform:translateY(12px) scale(.965)}}
+  @keyframes xwr-v36-stagger{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes xwr-v36-lantern-sway{0%{transform:rotate(-2.4deg)}100%{transform:rotate(2.4deg)}}
+  @keyframes xwr-v36-env-float{0%,100%{transform:rotate(-5deg) translateY(0)}50%{transform:rotate(-3.8deg) translateY(-5px)}}
+  @keyframes xwr-v36-rabbit-hop{
+    0%{opacity:.22;transform:translateY(8px) scale(.86) rotate(-4deg)}
+    48%{opacity:1;transform:translateY(-6px) scale(1.07) rotate(3deg)}
+    76%{transform:translateY(1px) scale(.98) rotate(-1.5deg)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes xwr-v36-wave{0%,100%{height:4px;opacity:.55}50%{height:12px;opacity:1}}
+}
+@media(prefers-reduced-motion:reduce){
+  .xwr-intro-stars,.xwr-wave,.xwr-handoff-veil{display:none!important}
+  .xwr-newyear-entry,.xwr-newyear-intro,.xwr-letter,.xwr-cover *,.xwr-rabbit-sign{animation:none!important;transition:none!important}
+  .xwr-letter.reading .xwr-rabbit-sign{opacity:1!important;transform:none!important}
+}
