@@ -69,6 +69,7 @@
     zoom: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8v6M8 11h6"/></svg>',
     watch: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17.5" r="9"/><path d="M16 12.5v5l3.5 2"/><path d="M12.5 5.4c-.8-2.2-2.6-2.4-2.8-.6-.2 1.5.8 3.2 2.2 4M19.5 5.4c.8-2.2 2.6-2.4 2.8-.6.2 1.5-.8 3.2-2.2 4"/></svg>',
     carrot: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 15.5 6.5a2.8 2.8 0 0 1 4 4L9 19a1.4 1.4 0 0 1-2-2Z"/><path d="M16 6V2.5M18 8h3.5"/></svg>',
+    desktop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16.5V20"/></svg>',
   };
 
   let mounted = false;
@@ -240,6 +241,7 @@
 
               <div class="xwr-cta-row">
                 <button class="xwr-btn xwr-btn-primary" id="xwrFlipBtn" type="button">${SVG.flip}<span>${cfg.flipLabel}</span></button>
+                <a class="xwr-btn xwr-btn-pet" href="#/pet">${SVG.desktop}<span>下载桌面宠物</span></a>
                 <a class="xwr-btn xwr-btn-ghost" href="#xwrBurrow">${SVG.down}<span id="xwrBurrowCta">${cfg.burrowCta}</span></a>
               </div>
             </div>
@@ -415,11 +417,14 @@
               <div class="xwr-room xwr-span-5">
                 <div class="xwr-room-top">
                   <span class="xwr-room-tag">ROOM 04 · RUANRUAN &amp; CLUB</span>
-                  <a class="xwr-room-go" href="#/club">进豆奶小屋 →</a>
+                  <div class="xwr-quick-links">
+                    <a href="#/pet">下载桌宠 ↗</a>
+                    <a href="#/club">进豆奶小屋 →</a>
+                  </div>
                 </div>
                 <div>
                   <h3 class="xwr-room-title">软软与豆奶小屋</h3>
-                  <p class="xwr-room-desc">窗边陪软软玩耍、攒小鱼干布置房间、每日签到护照与人生四格。</p>
+                  <p class="xwr-room-desc">窗边陪软软玩耍、攒小鱼干布置房间、每日签到护照与人生四格，也支持把软软请到电脑桌面常驻。</p>
                 </div>
                 <div class="xwr-club-row">
                   <a class="xwr-club-photo" href="#/club" aria-label="前往软软与豆奶小屋">
@@ -430,7 +435,7 @@
                     <div class="xwr-chips">
                       <span class="xwr-chip">护照签到</span>
                       <span class="xwr-chip">软软陪伴</span>
-                      <span class="xwr-chip">人生四格</span>
+                      <a class="xwr-chip xwr-chip-pet" href="#/pet">电脑桌面版 ↗</a>
                     </div>
                   </div>
                 </div>
