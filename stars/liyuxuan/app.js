@@ -456,32 +456,16 @@
     var cs2 = /CS\s*2/i;
     if (cs2.test(star.role)) star.role = '牛牛传媒主播';
     if (cs2.test(star.bio)) star.bio = '欢迎来到鲤鱼炫的蓝色鱼塘。这里收录了直播切片、写真和水友们的漂流瓶留言。';
-    if (Array.isArray(star.persona)) {
-      star.persona = star.persona.map(function (card) {
-        if (!cs2.test([card.title, card.desc, card.quote].join(' '))) return card;
-        return {
-          title: '直播间日常',
-          desc: '来直播间和鲤鱼炫聊聊天，错过的精彩片段可以在「水下切片」里找到。',
-          quote: cs2.test(card.quote) ? '' : card.quote
-        };
-      });
-    }
     if (Array.isArray(star.milestones)) {
       star.milestones = star.milestones.map(function (item) {
         if (!cs2.test(item.desc)) return item;
         return { ...item, desc: item.desc.replace(/，开启\s*CS\s*2\s*直播之旅/i, '').replace(/CS\s*2\s*/gi, '') };
       });
     }
-    // 公共通行证会给空分区填上默认游戏名，需连同「主玩分区」整行移除。
-    var template = document.createElement('template');
-    template.innerHTML = modules.renderArchivePage({ ...d, star: star }, ui);
-    template.content.querySelectorAll('a[href="#/submit"]').forEach(function (link) {
-      link.href = submitUrl('meme', ui.memeCat === 'all' ? null : ui.memeCat);
-    });
-    template.content.querySelectorAll('.sm-pass-row').forEach(function (row) {
-      if (row.querySelector('span')?.textContent === '主玩分区') row.remove();
-    });
-    return { html:template.innerHTML, star };
+    // 复用公共梗百科的署名与验证标记，保留全部词条用于本地筛选。
+    const template = document.createElement('template');
+    template.innerHTML = modules.renderArchivePage({ ...d, star: { ...star, persona: [] } }, { ...ui, memeQ: '', memeCat: 'all' });
+    return { dictionary: template.content.querySelector('.sm-lex-bar').parentElement, star };
   }
 
   // 这三份二创在接口中归为壁纸。按文件名识别，兼容相对路径和预览域名。
@@ -668,6 +652,8 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const a = {
     top: {},
+    badgeOpen: false,
+    portraitId: 100,
     query: '',
     platform: 'all',
     order: 'default',
@@ -830,6 +816,7 @@
     act[state.route](d, M);
   }
   const archiveIcons = {
+    find: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     play: '<path d="m8 5 11 7L8 19z" fill="currentColor"/>',
     focus: '<path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/>',
@@ -922,35 +909,226 @@
     resize();
     a.timers.push(() => { controller.abort(); cancelAnimationFrame(frame); });
   }
+  // 只使用仍在公开图库中的写真。
+  function profileCovers(d) {
+    return [100, 133, 186].map(id => (d.wallpapers || []).find(photo => Number(photo?.id) === id))
+      .filter(photo => photo && (allowedUrl(photo.preview_url) || allowedUrl(photo.image_url)));
+  }
+
+  function bindProfileCovers(d) {
+    const stage = qA('.a-portrait');
+    const photos = profileCovers(d);
+    const zoom = qA('.profile-zoom', stage);
+    const label = qA('.profile-caption', stage);
+    const controls = qA('.profile-turns', stage);
+    let current = Math.max(0, photos.findIndex(photo => Number(photo.id) === a.portraitId));
+    let start;
+    let dragged = false;
+
+    function show(index) {
+      if (!photos.length) {
+        stage.hidden = true;
+        return;
+      }
+      current = (index + photos.length) % photos.length;
+      const photo = photos[current];
+      a.portraitId = Number(photo.id);
+      const title = homeGallery.inscription(photo)?.title || photo.title || '鲤鱼炫';
+      const image = new Image();
+      image.alt = title;
+      image.draggable = false;
+      image.dataset.cover = photo.id;
+      image.onload = () => {
+        if (photos[current] !== photo || !stage.isConnected) return;
+        zoom.replaceChildren(image);
+        zoom.disabled = false;
+        zoom.setAttribute('aria-label', '查看原图 ' + title);
+        label.textContent = title;
+        controls.hidden = photos.length < 2;
+        stage.hidden = false;
+        zoom.onclick = event => {
+          if (event.detail && dragged) return;
+          openLightbox({ ...photo, image_url: allowedUrl(photo.image_url) ? photo.image_url : image.src, title });
+        };
+      };
+      image.onerror = () => {
+        if (photos[current] !== photo || !stage.isConnected) return;
+        photos.splice(current, 1);
+        show(current);
+      };
+      image.src = allowedUrl(photo.preview_url) ? photo.preview_url : photo.image_url;
+    }
+
+    controls.addEventListener('click', event => {
+      const button = event.target.closest('[data-portrait]');
+      if (button) show(current + Number(button.dataset.portrait));
+    });
+    zoom.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      dragged = false;
+      start = [event.clientX, event.clientY];
+      zoom.setPointerCapture(event.pointerId);
+    };
+    zoom.onpointercancel = () => { start = null; };
+    zoom.onpointerup = event => {
+      if (!start || !event.isPrimary) return;
+      const dx = event.clientX - start[0], dy = event.clientY - start[1];
+      start = null;
+      dragged = Math.hypot(dx, dy) > 10;
+      if (photos.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3)
+        show(current + (dx < 0 ? 1 : -1));
+    };
+    show(current);
+  }
+
   function aProfile(d, M) {
-    const root = document.createElement('div');
-    const {html, star} = renderArchive(d, M);
-    root.innerHTML = html;
-    const bio = qA('.sm-pass-body p', root)?.textContent || star.bio || '',
-      role = qA('.sm-pass-sub', root)?.textContent || star.role || '';
-    const letter = d.clips.find((c) => c.title?.includes('满月直播写给粉丝们的信'));
-    const dictionary = qA('.sm-lex-bar', root).parentElement;
+    const {dictionary, star} = renderArchive(d, M);
+    const badge = esc(star.badge_name || '电饭煲');
+    // 仅略去当前的通用简介，后续更新的档案文案仍按原样展示。
+    const bio = (star.bio || '').trim();
+    const showBio = bio && bio !== '牛牛传媒户外主播，温柔又有烟火气的日常聊天直播。欢迎各位电饭煲常来逛逛切片、表情包和留言墙。';
     dictionary.id = 'dict';
-    return `<section class="a-profile a-glass">
-         <div><div class="a-over">虎牙　${esc(d.star.room_id)}　 / 　${esc(d.star.schedule_text || '晚间常驻开播')}</div>
-         <h2>鲤鱼炫</h2><b>${esc(role)}</b><p>${esc(bio)}</p>
-         <div class="a-row">${aBtn('认识电饭煲', 'id="badge" aria-expanded="false"', 'a-gold')}${letter ? aLink('满月来信 ↗', letter.url, '', outside) : ''}${aLink('去直播间 ↗', d.star.huya_url, '', outside)}${aLink('留一句话', '#/wall', 'a-plain')}</div>
-         <p id="badgeNote" hidden>「电饭煲」是鲤鱼炫的粉丝牌。在鱼塘里看到这个名字，就知道遇见同好啦。</p></div>
-         <div class="a-portrait" role="img" aria-label="鲤鱼炫侧影"></div></section>
-         <div class="a-section ly-inner-content a-archive">${aHeading('直播间日常')}${qA('.sm-persona-grid', root)?.outerHTML || ''}
+    dictionary.classList.remove('sm-sec');
+    dictionary.querySelector('.sm-sec-head').outerHTML = `
+      <div class="lexicon-heading">
+        <h2 class="sm-sec-h2"><i></i>梗百科<i></i></h2>
+        <a id="memeSubmit" href="${submitUrl('meme')}"><span aria-hidden="true">+</span>补充新梗</a>
+      </div>`;
+    const search = dictionary.querySelector('#smMemeSearch');
+    search.placeholder = '搜索梗或解释';
+    search.setAttribute('aria-label', search.placeholder);
+    search.insertAdjacentHTML('beforebegin', `<span class="search-icon">${archiveIcon('find')}</span>`);
+    dictionary.querySelector('.sm-empty')?.remove();
+    dictionary.insertAdjacentHTML('beforeend', '<div class="sm-empty" role="status" hidden><h3>暂无匹配的梗词条</h3><p>试试其他关键词或分类。</p></div>');
+    return `<section class="a-profile a-glass" aria-labelledby="profileName">
+        <div class="profile-copy">
+          <div class="a-over"><span>虎牙 ${esc(star.room_id)}</span><span>${esc(star.schedule_text || '晚间常驻开播')}</span></div>
+          <h2 id="profileName">鲤鱼炫</h2>
+          <div class="profile-role">${esc(star.role || '牛牛传媒主播')}
+            <button type="button" id="badge" aria-controls="badgeNote" aria-expanded="false">粉丝牌 · ${badge}</button>
+          </div>
+          <p id="badgeNote" hidden>「${badge}」是鲤鱼炫的粉丝牌。在鱼塘里看到这个名字，就知道遇见同好啦。</p>
+          ${showBio ? '<p class="profile-bio">' + esc(bio) + '</p>' : ''}
+          <div class="profile-actions">
+            ${aLink('去直播间 ↗', star.huya_url, 'a-gold', outside)}
+          </div>
+        </div>
+        <div class="a-portrait" aria-label="人物写真" role="group">
+          <button type="button" class="profile-zoom" disabled aria-label="查看写真原图"></button>
+          <div class="profile-caption" aria-live="polite"></div>
+          <div class="profile-turns" hidden>${turns('portrait', '张写真')}</div>
+        </div>
+      </section>
+      <div class="a-section ly-inner-content a-archive">
          ${highlights(d, star)}
          ${dictionary.outerHTML}</div>`;
   }
   function aBindProfile(d) {
+    bindProfileCovers(d);
     bindHighlights(d);
 
-    qA('#badge').onclick = (e) => {
-      const p = qA('#badgeNote');
-      p.hidden = !p.hidden;
-      e.currentTarget.setAttribute('aria-expanded', String(!p.hidden));
-    };
-    qA('#smMemeSearch').setAttribute('aria-label', '搜索直播间梗百科');
-    if (location.hash.startsWith('#/memes') && !ui.memeQ) requestAnimationFrame(() => aGo('dict', true));
+    function showBadge(open) {
+      a.badgeOpen = open;
+      qA('#badgeNote').hidden = !open;
+      qA('#badge').setAttribute('aria-expanded', String(open));
+    }
+    showBadge(a.badgeOpen);
+    qA('#badge').onclick = () => showBadge(!a.badgeOpen);
+    bindDictionary(d.memes);
+  }
+
+  function setMemeOpen(row, open) {
+    row.classList.toggle('is-open', open);
+    row.querySelector('.sm-acc-head').setAttribute('aria-expanded', String(open));
+    row.querySelector('.ly-meme-panel').inert = !open;
+  }
+
+  function bindDictionary(memes) {
+    const dict = qA('#dict');
+    const search = qA('#smMemeSearch', dict);
+    const list = qA('.sm-acc-list', dict);
+    const rows = dict.querySelectorAll('.sm-acc-item');
+    const records = new Map(memes.map(m => [String(m.id), m]));
+    search.value = ui.memeQ;
+    for (const row of rows) {
+      const body = row.querySelector('.sm-acc-body');
+      const panel = document.createElement('div');
+      panel.id = 'lyMeme-' + row.dataset.smAcc;
+      panel.className = 'ly-meme-panel';
+      body.before(panel);
+      const clip = document.createElement('div');
+      clip.append(body);
+      panel.append(clip);
+      row.querySelector('.sm-acc-head').setAttribute('aria-controls', panel.id);
+    }
+
+    // Near the page end, a shorter entry can put the viewport past the new
+    // document bottom. Reserve only the missing space, without scrolling.
+    function releaseSpace() {
+      if (list) list.style.minHeight = '';
+    }
+    window.addEventListener('resize', releaseSpace);
+    a.timers.push(() => window.removeEventListener('resize', releaseSpace));
+
+    function filterDictionary() {
+      releaseSpace();
+      list?.classList.remove('ly-toggling');
+      for (const button of dict.querySelectorAll('[data-sm-mcat]')) {
+        const selected = button.dataset.smMcat === ui.memeCat;
+        button.classList.toggle('is-on', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      }
+      qA('#memeSubmit', dict).href = submitUrl('meme', ui.memeCat === 'all' ? null : ui.memeCat);
+      const query = ui.memeQ.trim().toLowerCase();
+      let count = 0;
+      for (const row of rows) {
+        const m = records.get(row.dataset.smAcc);
+        row.hidden = !m || (ui.memeCat !== 'all' && m.category !== ui.memeCat) ||
+          ![m.term, m.meaning, m.example].join(' ').toLowerCase().includes(query);
+        if (!row.hidden) row.querySelector('.sm-acc-no').textContent = 'NO.' + String(++count).padStart(2, '0');
+        setMemeOpen(row, !row.hidden && (ui.openMemeId ? Number(m.id) === ui.openMemeId : count === 1));
+      }
+      if (list) list.hidden = !count;
+      qA('.sm-empty', dict).hidden = !!count;
+    }
+
+    function toggleMeme(button) {
+      const row = button.closest('.sm-acc-item');
+      const open = !row.classList.contains('is-open');
+      ui.openMemeId = open ? Number(row.dataset.smAcc) : -1;
+      const page = document.documentElement;
+      const below = Math.max(0, page.scrollHeight - page.clientHeight - window.scrollY);
+      const floor = list.getBoundingClientRect().height - below;
+      list.style.minHeight = floor > 0 ? Math.ceil(floor) + 'px' : '';
+      list.classList.add('ly-toggling');
+      for (const other of dict.querySelectorAll('.sm-acc-item.is-open')) {
+        if (other !== row) setMemeOpen(other, false);
+      }
+      setMemeOpen(row, open);
+    }
+
+    // Only dictionary controls bypass the shared full-page rerender.
+    function searchMemes() {
+      if (ui.memeQ === search.value) return;
+      ui.memeQ = search.value;
+      filterDictionary();
+    }
+    search.addEventListener('input', event => {
+      event.stopPropagation();
+      if (!event.isComposing) searchMemes();
+    });
+    search.addEventListener('compositionend', searchMemes);
+    dict.addEventListener('click', event => {
+      const button = event.target.closest('[data-sm-acc-toggle], [data-sm-mcat]');
+      if (!button) return;
+      event.stopPropagation();
+      if (button.hasAttribute('data-sm-acc-toggle')) toggleMeme(button);
+      else if (ui.memeCat !== button.dataset.smMcat) {
+        ui.memeCat = button.dataset.smMcat;
+        filterDictionary();
+      }
+    });
+    filterDictionary();
   }
 
   const clipBatch = 20;
