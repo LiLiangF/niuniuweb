@@ -1756,7 +1756,8 @@
             '</span></button>',
         )
         .join('') +
-      '</div><div class="row"><small><button id="petWish">✩ 今日心情签</button></small><button id="retire">收起桌宠</button></div>';
+      '</div><div class="row"><small><button id="petWish">✩ 今日心情签</button></small><button id="retire">收起桌宠</button></div>' +
+      '<button type="button" id="petDesktopLink" class="pet-desktop-tip"><span>想要软软常驻电脑桌面？</span><b>下载桌面版 ↗</b></button>';
     document.body.append(pet, menu, prop);
     photos.tile($('#face img'),catPics[7]);
     $('#kittens').prepend(kitty);
@@ -1764,6 +1765,25 @@
       'afterend',
       '<button id="petsOn">放出桌宠</button>',
     );
+    const openDesktopPet = () => {
+      displayMenu(false);
+      if (embedMode && parent !== window) {
+        parent.postMessage({ type: 'xiaowei:navigate', route: 'pet' }, location.origin);
+      } else {
+        location.hash = '#/pet';
+      }
+    };
+    const petDesktopLink = $('#petDesktopLink');
+    if (petDesktopLink) petDesktopLink.onclick = openDesktopPet;
+    const summonBtn = $('#summon');
+    if (summonBtn && !$('#petDesktopBtn')) {
+      summonBtn.insertAdjacentHTML(
+        'afterend',
+        ' <button type="button" id="petDesktopBtn" class="pet-desktop-btn">下载桌面版 ↗</button>',
+      );
+      const petDesktopBtn = $('#petDesktopBtn');
+      if (petDesktopBtn) petDesktopBtn.onclick = openDesktopPet;
+    }
     const embeddedPet = Boolean(embedMode || document.documentElement.dataset.embed);
     const compactPet = () => embeddedPet && innerWidth <= 800;
     const bottom = () => {

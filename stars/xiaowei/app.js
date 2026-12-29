@@ -104,6 +104,26 @@
       voiceHost.dataset.theme=window.XiaoweiTheme?.getResolved()||'light';
     }
   }
+  let petController, petEpoch=0;
+  function unmountPetView(){
+    ++petEpoch;
+    petController?.destroy();
+    petController=null;
+  }
+  function mountPetView(){
+    const target=page.querySelector('[data-pet-host]');
+    if(!target)return;
+    unmountPetView();
+    const epoch=++petEpoch;
+    const label=document.createElement('p');label.textContent='桌面宠物页加载中…';target.append(label);
+    import('/stars/xiaowei/pet-download.js?v='+encodeURIComponent(cssVersion)).then(m=>{
+      if(epoch!==petEpoch||route!=='pet'||!target.isConnected)return;
+      label.remove();
+      petController=m.mountPetDownload(target,cssVersion,{toast});
+    }).catch(()=>{
+      if(epoch===petEpoch&&target.isConnected)label.textContent='桌面宠物页加载失败，请重新打开。';
+    });
+  }
   let library = window.XiaoweiContent||{original_notes:[],original_clips:[],photos:[],dances:[]}, modules = window.NiuniuStarModules;
   const asset = name => '/stars/xiaowei/assets/' + name;
   const pad = n => String(n).padStart(2,'0');
@@ -115,6 +135,7 @@
     home:['首页','Home',home], archive:['简介','Profile',profile], clips:['切片','Video',video],
     gallery:['图集','Gallery',gallery], dance:['舞蹈','Dance',dance], cards:['抽小卡','Photo Cards',()=>'' ],
     cheer:['应援现场','Cheer',()=>'' ], club:['豆奶小屋','Club',()=>'' ],
+    pet:['桌面宠物','Desktop Pet',()=>'<div data-pet-host></div>'],
     wall:['应援墙','Fan Letters',()=>'' ], voice:['声音工坊','Voice Workshop',()=>'<div data-voice-host></div>'], submit:['投稿','Submit',submit]
   };
   const data = {star:{name:'小唯'},notes:library.original_notes,clips:library.original_clips};
@@ -303,6 +324,7 @@
     cards:'M8 5h13v16H8ZM5 17 2 4l12-2M12 12h5m-2.5-2.5v5',
     cheer:'M12 3 14 8 20 9 16 13 17 19 12 16 7 19 8 13 4 9 10 8Z M12 16V22',
     club:'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7',
+    pet:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6ZM9 20h6M12 16v4M9 10.5l1-1.5 1 1.5M13 10.5l1-1.5 1 1.5',
     wall:'M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z',
     voice:'M9 18V5l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
     submit:'M2 10 22 2l-8 20-3-9ZM11 13 22 2'
@@ -754,6 +776,7 @@
           <a href="#/dance">舞蹈舞台</a>
           <a href="#/cards">69 款小卡</a>
           <a href="#/club">软软与豆奶小屋</a>
+          <a href="#/pet">软软桌面宠物</a>
           <a href="#/wall">豆奶应援墙</a>
         </div>
       </div>
@@ -916,7 +939,7 @@
     const index=Object.keys(pages).indexOf(route);
     if(!(route==='home'&&page.querySelector('.boot-frame')))page.innerHTML=route==='home'?home():`
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
-      <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
+      <section class="${route}">${route==='archive'||route==='pet'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
     if(route==='home'){
       mountNewYearHome();
       readingCredit=false;lastTailKey='';$('.credit-echo').replaceChildren();
@@ -945,6 +968,7 @@
     }else window.XiaoweiPhotoQuality.warmTiles([]);
     if(route==='dance')paintDance();
     if(route==='voice')mountVoiceView();
+    if(route==='pet')mountPetView();
   }
   async function navigate(){
     const hash=location.hash.replace(/^#\/?/,'').split('?')[0];
@@ -954,7 +978,7 @@
         return;
       }
     }
-    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club',xwrBurrow:'home'})[hash]||hash;
+    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club',desktop:'pet',download:'pet','pet-download':'pet',xwrBurrow:'home'})[hash]||hash;
     const next=Object.hasOwn(pages,key)?key:'home';
     if(hash==='ruan'||hash==='diary')history.replaceState(null,'','#/club');
     const first=route===undefined,id=++navigationId;
@@ -998,6 +1022,7 @@
         ++revision;
       }
       if(route==='voice')voiceController?.pause();
+      if(route==='pet')unmountPetView();
       activeFrame?.remove();activeFrame=incoming;
       route=next;sheet=featured=album=track=0;
       delete page.dataset.dirty;

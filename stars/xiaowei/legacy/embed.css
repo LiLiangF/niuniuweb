@@ -662,6 +662,22 @@ html[data-embed] #petMenu .acts button:hover{
 html[data-embed] #petMenu .acts i{color:var(--xwt-accent)!important}
 html[data-embed] #petMenu .hearts i{background:var(--xwt-surface-3)!important}
 html[data-embed] #petMenu .hearts i.on{background:var(--xwt-accent)!important}
+html[data-embed] #petMenu .pet-desktop-tip{
+  margin-top:8px;width:100%;padding:7px 10px;border-radius:var(--xwt-r-sm,12px)!important;
+  border:1px dashed var(--xwt-accent)!important;background:var(--xwt-accent-soft)!important;
+  color:var(--xwt-text)!important;display:flex;align-items:center;justify-content:space-between;
+  gap:8px;font-size:11px;line-height:1.35;text-align:left;cursor:pointer;
+  transition:background .18s,border-color .18s,color .18s;
+}
+html[data-embed] #petMenu .pet-desktop-tip b{color:var(--xwt-accent);font-weight:700;white-space:nowrap}
+html[data-embed] #petMenu .pet-desktop-tip:hover{background:var(--xwt-accent-soft-2)!important}
+html[data-embed] #club .pet-desktop-btn{
+  margin-left:4px;border-color:var(--xwt-accent)!important;color:var(--xwt-accent)!important;
+  background:var(--xwt-accent-soft)!important;
+}
+html[data-embed] #club .pet-desktop-btn:hover{
+  background:var(--xwt-accent)!important;color:var(--xwt-accent-ink,#fff)!important;
+}
 
 @media(max-width:800px){
   html[data-embed] #ticket,

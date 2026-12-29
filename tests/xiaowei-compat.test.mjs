@@ -869,3 +869,43 @@ test('new-year 2027 splash & card triggers strictly at 2026-12-31 00:00:00 UTC+8
   assert.match(nyJs,/xwr-entry-bunny/);
   assert.match(nyJs,/xwr-rabbit-awake/);
 });
+
+test('desktop pet showcase (#/pet), menu/home entry points, and web pet reminders stay cohesive and zero-external-script',()=>{
+ const html=read('stars/xiaowei/index.html');
+ const rsJs=read('stars/xiaowei/rabbit-stage.js');
+ const rsCss=read('stars/xiaowei/rabbit-stage.css');
+ const petJs=read('stars/xiaowei/pet-download.js');
+ const petCss=read('stars/xiaowei/pet-download.css');
+ const legacyApp=read('stars/xiaowei/legacy/app.js');
+ const cozyJs=read('stars/xiaowei/legacy/cozy-home.js');
+
+ // 1) Header nav, sidebar menu route, aliases, and lazy module loader
+ assert.match(html,/<a href="#\/pet">桌面宠物<\/a>/);
+ assert.match(app,/pet:\['桌面宠物','Desktop Pet'/);
+ assert.match(app,/import\('\/stars\/xiaowei\/pet-download\.js\?v='\+encodeURIComponent\(cssVersion\)\)/);
+ assert.match(app,/desktop:'pet',download:'pet','pet-download':'pet'/);
+ assert.match(rsCss,/\.xwr-header-nav a\[href="#\/pet"\]/);
+
+ // 2) Home hero CTA & Room 04 Ruanruan desktop pet entry points
+ assert.match(rsJs,/class="xwr-btn xwr-btn-pet" href="#\/pet"/);
+ assert.match(rsJs,/class="xwr-chip xwr-chip-pet" href="#\/pet"/);
+
+ // 3) Web pet (#petMenu, #club petLaunch) and cozy-home reminders navigate parent shell to #/pet
+ assert.match(legacyApp,/id="petDesktopLink"/);
+ assert.match(legacyApp,/id="petDesktopBtn"/);
+ assert.match(legacyApp,/parent\.postMessage\(\{\s*type:\s*'xiaowei:navigate',\s*route:\s*'pet'\s*\},\s*location\.origin\)/);
+ assert.match(cozyJs,/data-open-pet/);
+ assert.match(cozyJs,/parent\.postMessage\(\{type:'xiaowei:navigate',route:'pet'\},location\.origin\)/);
+
+ // 4) Permanent Lanzou Cloud folder URL, code 0609, all 4 packages, zero external scripts/rAF
+ assert.match(petJs,/https:\/\/wwaxl\.lanzouc\.com\/b01jtsfssf/);
+ assert.match(petJs,/LANZOU_CODE\s*=\s*'0609'/);
+ assert.match(petJs,/macOS-AppleSilicon\.dmg/);
+ assert.match(petJs,/macOS-Intel\.dmg/);
+ assert.match(petJs,/Windows-x64-setup\.exe/);
+ assert.match(petJs,/Windows-x64-portable\.zip/);
+ assert.doesNotMatch(petJs,/v\d+\.\d+\.\d+/);
+ assert.doesNotMatch(rsJs,/桌面版\s*v\d+/);
+ assert.doesNotMatch(petJs,/requestAnimationFrame|cdn\.|unpkg\.com|jsdelivr/);
+ assert.doesNotMatch(petCss,/--xw-ink\s*:/);
+});

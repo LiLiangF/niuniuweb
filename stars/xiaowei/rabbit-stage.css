@@ -912,6 +912,29 @@ body.home section.xwr-burrow {
   border-color: var(--xwr-accent);
   color: var(--xwr-accent);
 }
+.xwr-btn-pet {
+  background: var(--xwr-gold-soft);
+  color: var(--xwr-gold);
+  border: 1px solid var(--xwr-gold);
+}
+.xwr-btn-pet:hover {
+  background: var(--xwr-accent);
+  border-color: var(--xwr-accent);
+  color: #ffffff;
+}
+.xwr-chip-pet {
+  background: var(--xwr-gold-soft) !important;
+  border-color: var(--xwr-gold) !important;
+  color: var(--xwr-burrow-gold) !important;
+  font-weight: 600;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.xwr-chip-pet:hover {
+  opacity: 1;
+  background: var(--xwr-accent) !important;
+  border-color: var(--xwr-accent) !important;
+  color: #ffffff !important;
+}
 
 /* 中央绝对主角：放大版发光兔耳穹顶主画框 */
 .xwr-portal-col {
@@ -1928,6 +1951,11 @@ body:not(.home) section {
 body:not(.home) section.voice {
   padding-top: 92px;
 }
+body:not(.home) section.pet {
+  width: min(1160px, calc(100% - 40px));
+  padding-top: 96px;
+  padding-bottom: 64px;
+}
 body.fusion-cheer .xwr-header-nav a {
   color: rgba(255, 240, 248, 0.78);
 }
@@ -2087,6 +2115,7 @@ body:not(.home) section > h1::after {
 @media (max-width: 1259px) and (min-width: 861px) {
   .xwr-header-nav a[href="#/cards"],
   .xwr-header-nav a[href="#/club"],
+  .xwr-header-nav a[href="#/pet"],
   .xwr-header-nav a[href="#/voice"] {
     display: none;
   }
