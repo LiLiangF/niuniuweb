@@ -6,9 +6,7 @@
   if (!ctx) return;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var W = 0, H = 0, dpr = 1, raf = null, mode = 'home', last = 0;
-  var orderedFish = [], waterGradient = null, activeUntil = 0;
-  var lightbox = document.getElementById('lightboxDialog');
-  var dialogOpen = false;
+  var orderedFish = [], waterGradient = null, activeUntil = 0, nextDraw = 0, pendingTap = null;
   var hiddenAt = null, pausedTime = 0;
   var pointer = { x: -9999, y: -9999, active: false };
   var fish = [], food = [], waves = [], ducks = [], dragonflies = [];
@@ -109,7 +107,7 @@
   }
   function waveAt(x, y, size = 0.7) {
     const pt = shore(x, y);
-    activeUntil = performance.now() + 1500;
+    activeUntil = Math.max(activeUntil, performance.now() + 1500);
     const ring = addWave(pt.x, pt.y, size);
     if (reduced) {
       ring.age = 190;
@@ -811,7 +809,7 @@
   // The free fish turn gently away from the bow, independent of the escort school.
   let bow = null;
   function senseBow() {
-    if (!tow || !tow.motion.moving || mode !== 'home' || Math.abs(tow.motion.velocity) < 24) {
+    if (!tow || !tow.motion.moving || Math.abs(tow.motion.velocity) < 24) {
       bow = null;
       return;
     }
@@ -1621,20 +1619,10 @@
     }
   }
 
-  // Only the full-size viewer obscures the whole pond. Other dialogs retain motion.
-  function covered() { return document.hidden || (lightbox && lightbox.open); }
-  function syncDialogs() {
-    dialogOpen = !!document.querySelector('dialog[open]');
-    syncVisibility();
-  }
-  var dialogs = new MutationObserver(syncDialogs);
-  document.querySelectorAll('dialog').forEach(function (dialog) {
-    dialogs.observe(dialog, { attributes: true, attributeFilter: ['open'] });
-  });
-
   function syncVisibility() {
     var time = performance.now();
-    if (covered()) {
+    if (document.hidden) {
+      onLeave();
       if (hiddenAt === null) hiddenAt = time;
       if (raf !== null) cancelAnimationFrame(raf);
       raf = null;
@@ -1654,28 +1642,33 @@
   }
   function tick(time) {
     raf = null;
-    if (covered()) return;
+    if (document.hidden) return;
     var now = time - pausedTime;
     if (opening) drawOpening(now);
     var submerged = opening && now - opening.start < gatherTime + holdTime;
-    var interactivePond = mode === 'home' || mode === 'wall';
-    var fps = submerged ? 10 : opening ? 30 : dialogOpen ? 20 : !interactivePond ? 12 :
-      time < activeUntil || (tow && tow.motion.moving) ? 60 : 30;
     var elapsed = now - last;
-    if (!reduced && last && elapsed < 1000 / fps - 1) {
+    // While the shoal is visible, throttle only the underlying pond.
+    if (opening && last && elapsed < 1000 / (submerged ? 10 : 30) - 1) {
       raf = requestAnimationFrame(tick);
       return;
     }
-    var dt = last && elapsed > 0 ? Math.min(.1, elapsed / 1000) : 1 / 60;
+    if (!opening && !reduced) {
+      const interval = 1000 / (time < activeUntil ? 60 : mode === 'ambient' ? 20 : 30);
+      if (last && now + 1 < nextDraw && nextDraw - now <= interval) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      nextDraw = (last && Math.abs(nextDraw - now) < interval ? nextDraw : now) + interval;
+      if (time >= pointer.until) pointer.active = false;
+    }
+    var dt = last && elapsed > 0 ? Math.min(opening ? .1 : .06, elapsed / 1000) : .016;
     last = now;
     drawWater(ctx, now);
     habitat.underwater(ctx, reduced ? 0 : dt, pointer);
-    // While submerged there is no feeding or photo to avoid. Let distant
-    // fish coast and steer once per paint, then restore full interaction.
+    senseBow();
     if (!reduced) {
       var swimmers = opening ? opening.swimmers : fish;
-      senseBow();
-      var steps = submerged ? 1 : Math.max(1, Math.round(dt * 60));
+      var steps = opening && !submerged ? Math.max(1, Math.round(dt * 60)) : 1;
       for (var step = 0; step < steps; step++) {
         var at = now - (steps - step - 1) * dt * 1000 / steps;
         for (var i = 0; i < swimmers.length; i++) swimmers[i].update(dt / steps, at);
@@ -1690,27 +1683,60 @@
     }
     habitat.surface(ctx, reduced ? 0 : dt);
     drawAnimals(ctx, now, dt);
-    if (food.length) drawFood(ctx, dt);
-    if (waves.length) drawWaves(ctx, dt);
+    drawFood(ctx, dt);
+    drawWaves(ctx, dt);
     if (opening) drawDepthLight(now - opening.start);
-    if (tow && !reduced && !tow.motion.paused && !tow.motion.moored) drawTow(dt);
+    if (tow && !reduced && !tow.motion.paused && !tow.motion.moored) {
+      drawTow(dt);
+    }
     if (!reduced) raf = requestAnimationFrame(tick);
   }
   function pointFromEvent(e) { var rect = canvas.getBoundingClientRect(); return { x: e.clientX - rect.left, y: e.clientY - rect.top }; }
-  function isInteractiveTarget(target) { return !!(target && target.closest && target.closest('a,button,input,textarea,select,option,audio,dialog,[role="button"],[contenteditable="true"],label')); }
-  function onMove(e) { activeUntil = performance.now() + 900; var p = pointFromEvent(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true; }
-  function onLeave() { pointer.active = false; pointer.x = -9999; pointer.y = -9999; }
+  function isInteractiveTarget(target) {
+    return !!target?.closest?.(
+      'a,button,input,textarea,select,option,label,audio,video,dialog,header,[role="button"],[contenteditable="true"],' +
+      '.ly-pool-card,.ly-home-copy,.ly-tow-board,.ly-photo-tools,.poem,#buddy,#friend,.lyx,.a-page,.ly-live-card'
+    );
+  }
+  function moved(e) {
+    return Math.hypot(e.clientX - pendingTap.x, e.clientY - pendingTap.y) > 10;
+  }
+  function onMove(e) {
+    if (pendingTap && (pendingTap.id !== e.pointerId || moved(e))) pendingTap = null;
+    if (e.pointerType === 'touch' || !e.isPrimary || isInteractiveTarget(e.target)) return;
+    const p = pointFromEvent(e);
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.active = true;
+    pointer.until = performance.now() + 420;
+    activeUntil = Math.max(activeUntil, pointer.until);
+  }
+  function onLeave() {
+    pendingTap = null;
+    pointer.active = false;
+    pointer.x = pointer.y = -9999;
+  }
   function clearStillFeedback() {
     clearTimeout(stillFeedbackTimer);
     food.length = waves.length = 0;
     tick(performance.now());
   }
   function onDown(e) {
+    const multiple = !!pendingTap;
+    pendingTap = null;
+    if (multiple || e.button !== 0 || !e.isPrimary || isInteractiveTarget(e.target)) return;
     if (opening) return finishOpening();
-    if (isInteractiveTarget(e.target)) return;
-    var p = pointFromEvent(e);
-    activeUntil = performance.now() + 2300;
+    pendingTap = { id:e.pointerId, x:e.clientX, y:e.clientY };
+  }
+  function onUp(e) {
+    if (!pendingTap || pendingTap.id !== e.pointerId) return;
+    const dragged = moved(e);
+    pendingTap = null;
+    if (dragged || !e.isPrimary || e.button !== 0 || isInteractiveTarget(e.target)) return;
     if (!reduced && mode === 'home' && window.LyCompanion?.shoreTap(e)) return;
+    pointer.active = false;
+    activeUntil = Math.max(activeUntil, performance.now() + 3000);
+    var p = pointFromEvent(e);
     food.push({ x: p.x, y: p.y, life: 110 });
     if (food.length > 12) food.shift();
     var wave = addWave(p.x, p.y, 1);
@@ -1722,12 +1748,15 @@
     }
   }
   function onResize() {
-    last = 0;
     resize();
-    if (opening) sizeOpening();
+    if (opening) { last = 0; sizeOpening(); }
     if (reduced) clearStillFeedback();
   }
-  function setMode(next) { last = 0; mode = next || 'home'; }
+  function setMode(next) {
+    onLeave();
+    mode = next || 'home';
+    nextDraw = activeUntil = 0;
+  }
   function updateSky() {
     updateFrameLight();
     habitat.resize(W, H);
@@ -1736,15 +1765,17 @@
   scene.addEventListener('ly-sky-change', updateSky);
   document.addEventListener('visibilitychange', syncVisibility);
   window.addEventListener('resize', onResize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
+  document.addEventListener('pointerup', onUp, { passive:true });
+  document.addEventListener('pointercancel', onLeave, { passive:true });
+  window.addEventListener('blur', onLeave);
   resize();
   startOpening();
   syncVisibility();
   window.LyPondScene = {
-    companion,
     setMode: setMode,
-    setTow: setTow,
+    companion,
+    setTow,
     destroy: function () {
-      dialogs.disconnect();
       finishOpening();
       document.removeEventListener('visibilitychange', syncVisibility);
       if (raf !== null) cancelAnimationFrame(raf);
@@ -1755,6 +1786,9 @@
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onLeave);
+      window.removeEventListener('blur', onLeave);
     }
   };
 })();

@@ -168,7 +168,7 @@
 
   // Draft changes stay in the dialog until the visitor applies them to the pond.
   let draft = null;
-  const motionPref = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const motionPref = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const weatherIcons = {
     sun: 'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M20 4l-2 2M6 18l-2 2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
     cloud: 'M6 18a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 1 1 0 8Z',
@@ -200,7 +200,7 @@
       particles.append(speck);
     }
     fall.replaceChildren(particles);
-    if (!motionPref.matches && draft) {
+    if (motionPref && !motionPref.matches && draft) {
       dialog.querySelector('.sky-emblem').animate(
         [
           { opacity: 0.45, transform: 'translateY(4px) scale(.9)' },

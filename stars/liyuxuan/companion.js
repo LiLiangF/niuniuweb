@@ -1,14 +1,7 @@
 (() => {
   'use strict';
   const q = (s) => document.querySelector(s),
-    root = q('#studio'),
-    pet = q('#buddy'),
-    dlg = q('#sheet');
-  const txt = (x) =>
-    String(x ?? '').replace(
-      /[&<>"']/g,
-      (s) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s],
-    );
+    pet = q('#buddy');
   const paths = {
     back: 'M20 12H4m7-7-7 7 7 7',
     next: 'M9 5l7 7-7 7',
@@ -33,18 +26,8 @@
     `<svg class="l-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[n]}"/></svg>`;
   const btn = (a, html, t = '', cl = '') =>
     `<button type="button" class="${cl}" data-do="${a}" ${t ? 'aria-label="' + t + '" title="' + t + '"' : ''}>${html}</button>`;
-  const two = (n) => String(n).padStart(2, '0');
   const skins = ['初雪', '春日', '花朝', '星光', '绒耳'];
-  let skin = 4,
-    route = '',
-    notes = [],
-    batch = 0,
-    selected = -1,
-    active = true,
-    hideTimer,
-    draft = '',
-    alias = '';
-  const liked = new Set();
+  let skin = 4, route = '', active = true, hideTimer;
   try {
     skin = Math.max(
       0,
@@ -52,208 +35,27 @@
     );
   } catch {}
   const avatar = (i = skin) => `<i class="model model-${i}" aria-hidden="true"></i>`;
-  let bottleNo = 0;
-  function jar(k) {
-    const id = 'b' + ++bottleNo,
-      swatches = [
-        ['#9cfff7', '#30bdbf', '#197189', '#f07158', '#ffe291'],
-        ['#ffe5a8', '#fcac5d', '#a05b59', '#d94749', '#fff3a2'],
-        ['#eddafc', '#ba9eda', '#6267a3', '#e68ba7', '#ffde92'],
-      ],
-      [rim, light, deep, ribbon, shine] = swatches[k] || swatches[0];
-    const shape = [
-      'M40 28V35C39 41 22 41 20 59L19 75Q18 91 32 93H68Q82 91 81 75L80 59C78 41 61 41 60 35V28Z',
-      'M40 28V36Q39 39 33 42A29 29 0 1 0 67 42Q61 39 60 36V28Z',
-      'M40 28V36Q40 39 32 42L21 53L23 83L34 93H66L77 83L79 53L68 42Q60 39 60 36V28Z',
-    ][k];
-    return `<i class="jar jar-${k}" aria-hidden="true"><svg viewBox="0 0 100 102" fill="none" xmlns="http://www.w3.org/2000/svg">
- <defs>
- <linearGradient id="${id}c" x2="0.3" y2="1"><stop stop-color="#ffe2a1"/><stop offset=".6" stop-color="#bf7441"/><stop offset="1" stop-color="#844b36"/></linearGradient>
- <linearGradient id="${id}g" x2=".7" y2="1"><stop stop-color="${rim}"/><stop offset=".38" stop-color="${light}" stop-opacity=".68"/><stop offset="1" stop-color="${deep}" stop-opacity=".9"/></linearGradient>
- <radialGradient id="${id}l"><stop stop-color="#fff9c3" stop-opacity=".96"/><stop offset="1" stop-color="${shine}" stop-opacity="0"/></radialGradient>
- </defs>
- <g stroke-linecap="round" stroke-linejoin="round">
- <path d="M38 10Q50 6 62 10L60 26H40Z" fill="url(#${id}c)" stroke="#603e35" stroke-width="2.6"/>
- <ellipse cx="50" cy="10" rx="12" ry="3.3" fill="#f8c887" stroke="#945135" stroke-width="1.8"/>
- <path d="M44 15l1 5m10-4v2" stroke="#874432" stroke-width="2.1"/>
- <path d="${shape}" fill="url(#${id}g)" stroke="#123954" stroke-width="5"/>
- <path d="${shape}" stroke="${rim}" stroke-width="2.4"/>
- <ellipse cx="49" cy="67" rx="30" ry="29" fill="url(#${id}l)"/>
- <g transform="rotate(18 50 66)" stroke="#a16145" stroke-width="1.4">
- <path d="M38 47q9-5 20-2l4 4v35q-10-4-21 0l-3-2Z" fill="#ffde9e"/>
- <path d="M39 47q13-6 22-1v35q-11-3-19 1V51q-5 0-3-4" fill="#fff1c2"/>
- <path d="M42 51q8-4 19-2m-14 6h9m-9 4h6m-6 13h10m-10 3h5" stroke="#cc965d" stroke-width="1.15"/>
- <path d="M40 65q10-3 22 0M51 66l-4 9 4-2 3 3 1-10" stroke="${ribbon}" stroke-width="3"/>
- <circle cx="52" cy="65" r="5.8" fill="#cf5342" stroke="#913b2d"/><path d="M52 61l1.3 2.8L56 65l-2.7 1.2L52 69l-1.3-2.8L48 65l2.7-1.2Z" fill="#ffdc88" stroke="none"/></g>
- <path d="M25 75Q44 89 75 72Q76 92 51 91Q29 91 25 75" fill="${light}" opacity=".58"/>
- <path d="M28 78Q47 86 71 77" stroke="${rim}" stroke-width="2" opacity=".75"/>
- <rect x="34" y="21" width="32" height="9" rx="4.5" fill="${light}" stroke="#214454" stroke-width="2.3"/>
- <path d="M38 24h23" stroke="${rim}" stroke-width="2.9"/>
- <path d="M39 34q12 4 23-1M39 37q12 4 22-1" stroke="#99533a" stroke-width="4"/>
- <path d="M39 34q12 4 23-1M39 37q12 4 22-1" stroke="${shine}" stroke-width="1.8"/>
- <path d="M60 35q12 0 16 14l-7-2-1 4q-2-10-10-13" fill="${ribbon}" stroke="#834039" stroke-width="1.4"/>
- <path d="M60 35Q74 19 78 30Q78 38 60 35ZM60 35Q65 48 71 44Q75 37 60 35Z" fill="${ribbon}" stroke="#863e37" stroke-width="1.5"/>
- <circle cx="60" cy="35" r="3.7" fill="#ffdc88" stroke="#b67137" stroke-width="1.2"/>
- <path d="M32 50q-5 4-5 12" stroke="#f6ffff" stroke-width="4.3"/><path d="M27 68v2M69 82l4-5" stroke="#fcfff1" stroke-width="2.8"/>
- <path d="M72 48q1 9 8 10-7 2-8 10-2-8-8-10 7-2 8-10" fill="#fffee1"/>
- <circle cx="35" cy="73" r="1.8" fill="white"/><circle cx="65" cy="71" r="1.3" fill="#fffad9"/>
- </g></svg></i>`;
-  }
-  const intro = () =>
-    `<header class="l-top"><a href="#/home" class="l-back">${ic('back')}返回鱼塘</a><h1 tabindex="-1">漂流瓶</h1>${btn('write', ic('pen') + '写一封', '', 'write')}</header>`;
-  const sparks = () =>
-    `<div class="l-sparks" aria-hidden="true">${Array.from({ length: 32 }, (_, i) => `<i style="left:${(7 + i * 83) % 100}%;top:${(i * 43 + 17) % 96}%;--d:-${i * 0.79}s;--s:${2 + (i % 3)}px"></i>`).join('')}</div>`;
-  function openSheet(s, kind) {
-    dlg.className = 'lyx ' + kind;
-    dlg.innerHTML = btn('close', ic('close'), '关闭', 'sheet-x') + s;
-    if (!dlg.open) dlg.showModal();
-    dlg.scrollTop = 0;
-    dlg.querySelector('textarea,.sheet-x')?.focus({ preventScroll: true });
-  }
-  dlg.addEventListener('click', (e) => {
-    if (e.target === dlg) {
-      let r = dlg.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
-    }
+  const launcher = document.createElement('button');
+  launcher.type = 'button';
+  launcher.dataset.panel = 'companion';
+  launcher.setAttribute('aria-haspopup', 'dialog');
+  launcher.innerHTML = '<i aria-hidden="true"><span class="dock-face"></span></i><span class="buddy-label"></span>';
+  launcher.addEventListener('click', showHomeBuddy);
+  // Keep the map with the other controls, outside the character's touch target.
+  const shortcut = document.createElement('button');
+  shortcut.type = 'button';
+  shortcut.className = 'quick';
+  shortcut.dataset.do = 'quick';
+  shortcut.title = '导航';
+  shortcut.setAttribute('aria-label', '导航');
+  shortcut.setAttribute('aria-controls', 'friend');
+  shortcut.setAttribute('aria-haspopup', 'dialog');
+  shortcut.setAttribute('aria-expanded', 'false');
+  shortcut.innerHTML = ic('map');
+  shortcut.addEventListener('click', e => {
+    if (!fly.hidden && wheel === 'map') closeFly();
+    else showFly('map', shortcut, e.detail === 0);
   });
-  // Bottle anchors are paired landscape/portrait positions, in percentages.
-  const coords = [
-    [15, 33, -23, 0, 0.84, 19, 26],
-    [39, 26, 17, 2, 0.76, 52, 21],
-    [64, 31, -14, 1, 0.82, 81, 29],
-    [83, 43, 23, 0, 0.92, 29, 43],
-    [30, 50, 28, 1, 1, 68, 46],
-    [53, 48, -28, 0, 1.02, 15, 60],
-    [18, 66, -17, 2, 1.14, 51, 61],
-    [44, 72, 15, 0, 1.21, 83, 65],
-    [70, 64, -24, 2, 1.14, 38, 76],
-  ];
-  const count = () => Math.max(1, Math.ceil(notes.length / 9));
-  function fill() {
-    const lake = q('#letters');
-    if (!lake) return;
-    batch = (batch + count()) % count();
-    const here = notes.slice(batch * 9, batch * 9 + 9);
-    lake.innerHTML = here
-      .map((n, i) => {
-        let [x, y, r, k, s, h, v] = coords[i];
-        const id = batch * 9 + i;
-        y = 13 + (y - 26) * 1.23;
-        v = 13 + (v - 21) * 1.08;
-        if (here.length < 4) {
-          x = 50 + (i - (here.length - 1) / 2) * 22;
-          y = 51;
-          h = x;
-          v = y;
-          s = 1.12;
-        }
-        return `<button class="float-note" data-do="read-${id}" aria-label="读${txt(n.nick)}的信" style="--x:${x}%;--y:${y}%;--m:${h}%;--n:${v}%;--tilt:${r}deg;--s:${s};--lag:-${0.73 * i}s;--period:${4.2 + (i % 4) * 0.71}s"><span class="ripple"></span><span class="bobbing">${jar((k + batch) % 3)}</span><span class="sealname">${txt(n.nick || '水友')}</span></button>`;
-      })
-      .join('');
-    q('#poolIndex').innerHTML = `<b>${two(batch + 1)}</b><span>/</span>${two(count())}`;
-    q('#total').textContent = notes.length + ' 封来信';
-    root.querySelector('.turn-page').style.visibility = count() > 1 ? 'visible' : 'hidden';
-    root.querySelector('[data-do=random]').disabled = !notes.length;
-    if (!notes.length) lake.innerHTML = btn('write', '写下第一封信', '', 'empty-letter');
-  }
-  function pond() {
-    root.innerHTML =
-      intro() +
-      sparks() +
-      `<div id="letters"></div><footer class="pool-foot"><div class="mail-no">${ic('letter')}<span id="total"></span></div><div class="turn-page">${btn('prev', ic('prev'), '上一池')}<span id="poolIndex"></span>${btn('next', ic('next'), '下一池')}</div>${btn('random', ic('shuffle') + '随机捞一封', '', 'gold')}</footer>`;
-    fill();
-  }
-  function read(i) {
-    const n = notes[i];
-    if (!n) return;
-    selected = i;
-    if (batch !== Math.floor(i / 9)) {
-      batch = Math.floor(i / 9);
-      fill();
-    }
-    const d = new Date(Number(n.created_at) || n.created_at);
-    openSheet(
-      `<div class="sheet-in"><div class="stamp">${jar((coords[i % 9][3] + Math.floor(i / 9)) % 3)}</div><span class="paper-date">${d.getFullYear()} . ${two(d.getMonth() + 1)} . ${two(d.getDate())}</span>
- <h2>致鲤鱼炫</h2><p class="ink">${txt(n.content)}</p><div class="signature">——　${txt(n.nick || '水友')}${Number(n.member_verified) === 1 ? ' ✓' : ''}</div><div class="ink-foot">${btn('like', ic('heart') + '<span>' + (Number(n.likes) || 0) + '</span>', '喜欢这封信', liked.has(n.id) ? 'liked' : '')}${notes.length > 1 ? btn('other', '再捞一封 ' + ic('next')) : ''}</div><p class="letter-status" role="status" hidden></p></div>`,
-      'paper',
-    );
-  }
-  function pick() {
-    if (!notes.length) return;
-    let id = Math.floor(Math.random() * notes.length);
-    if (id === selected) id = (id + 1) % notes.length;
-    read(id);
-  }
-  function notice(message) {
-    const send = dlg.querySelector('.send');
-    if (send) send.disabled = false;
-    const status = dlg.open ? dlg.querySelector('.letter-status') : q('#kzToast');
-    if (!status) return;
-    status.textContent = message;
-    status.hidden = false;
-    clearTimeout(status.timeout);
-    status.timeout = setTimeout(() => {
-      status.hidden = true;
-    }, 3500);
-  }
-  function write() {
-    openSheet(
-      `<form id="smWallForm" class="sheet-in"><h2>写给鲤鱼炫</h2>
- <textarea name="content" required minlength="2" maxlength="240" placeholder="想对她说的话…" aria-label="留言内容">${txt(draft)}</textarea>
- <input name="nick" required maxlength="24" placeholder="署名" aria-label="署名" value="${txt(alias)}">
- <div class="ink-foot"><small>${draft.length} / 240</small><button class="send" type="submit">放入漂流瓶</button></div>
- <p class="letter-status" role="status" hidden></p></form>`,
-      'paper',
-    );
-  }
-  dlg.addEventListener('input', ({ target }) => {
-    if (target.name === 'content') {
-      draft = target.value;
-      dlg.querySelector('small').textContent = draft.length + ' / 240';
-    }
-    if (target.name === 'nick') alias = target.value;
-  });
-  dlg.addEventListener('submit', (event) => {
-    if (event.target.id !== 'smWallForm') return;
-    const send = event.target.querySelector('.send');
-    if (send.disabled) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
-    }
-    send.disabled = true;
-  });
-  dlg.addEventListener('reset', () => {
-    draft = alias = '';
-    dlg.close();
-  });
-  async function likeNote(button) {
-    const note = notes[selected];
-    if (!note || liked.has(note.id)) return;
-    button.disabled = true;
-    try {
-      const response = await fetch('/api/cosmos/wall/' + encodeURIComponent(note.id) + '/like', {
-        method: 'POST',
-      });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw Error(result.error || '点赞失败，请重试');
-      liked.add(note.id);
-      note.likes = Number(result.likes) || 0;
-      button.querySelector('span').textContent = note.likes;
-      button.classList.add('liked');
-    } catch (error) {
-      button.disabled = false;
-      notice(error instanceof SyntaxError ? '暂时无法点赞' : error.message);
-    }
-  }
-  function refreshWall(data) {
-    notes = Array.isArray(data.notes) ? data.notes : [];
-    batch = 0;
-    selected = -1;
-    fill();
-  }
-
-  const launcher = q('#dock [data-panel="companion"]');
   const fly = document.createElement('section');
   fly.id = 'friend';
   fly.className = 'lyx';
@@ -276,9 +78,17 @@
     } catch {}
   }
   function refreshLook() {
-    launcher.querySelector('i').innerHTML = '<span class="model model-' + skin + '"></span>';
-    launcher.lastChild.textContent = active ? '小炫陪伴' : '显示小炫';
+    launcher.querySelector('.dock-face').innerHTML = '<span class="model model-' + skin + '"></span>';
+    launcher.querySelector('.buddy-label').innerHTML = active
+      ? '小炫<span class="nav-prefix">陪伴</span>'
+      : '<span class="nav-prefix">显示</span>小炫';
     launcher.classList.add('lyx-face');
+    shortcut.hidden = !active;
+    if (!active) {
+      const lake = q('#lake');
+      lake?.style.removeProperty('--portrait-limit');
+      lake?.style.removeProperty('--toolbar-shift');
+    }
     launcher.title = active ? '小炫陪伴' : '重新显示小炫';
     launcher.setAttribute('aria-label', active ? '小炫陪伴' : '小炫陪伴，重新显示小炫');
   }
@@ -351,7 +161,7 @@
     const ideal = base * (wheel === 'map' ? 1.11 : wheel === 'closet' ? 1.1 : 1);
     const side = cx > W * 0.5 ? -1 : 1;
     const prefer = Math.atan2((H * 0.47 - cy) * 0.76, side * Math.max(W * 0.32, Math.abs(W * 0.5 - cx)));
-    const blocked = ['#dock', '.folio', '#lyTopbar', '.poem span']
+    const blocked = ['#dock', '.ly-photo-tools', '#lyTopbar', '.ly-home-copy']
       .map((sel) => q(sel)?.getBoundingClientRect())
       .filter((b) => b && b.width);
     const gap = (x, y, b) =>
@@ -523,6 +333,7 @@
     }
     fly.hidden = true;
     fly.replaceChildren();
+    shortcut.setAttribute('aria-expanded', 'false');
     launcher.classList.remove('chosen');
     pet.classList.remove('wheel-open');
     pet.querySelector('.mini-model')?.setAttribute('aria-expanded', 'false');
@@ -532,6 +343,7 @@
   function showFly(page, trigger, focus = false) {
     still?.stop();
     if (route !== 'home' || pet.hidden) return;
+    if (pet.classList.contains('by-heading') && scrollY > 9) window.scrollTo({ top: 0, behavior: 'instant' });
     if (page === 'closet') prioritizeCloset();
     if (page === 'main' && skin !== 4 && !saver && !motionPref.matches) loadWater();
     if (trigger && !fly.contains(trigger)) lastTrigger = trigger;
@@ -549,6 +361,7 @@
     pet.classList.add('wheel-open');
     pet.querySelector('.mini-model')?.setAttribute('aria-expanded', 'true');
     launcher.setAttribute('aria-expanded', 'true');
+    shortcut.setAttribute('aria-expanded', String(page === 'map'));
     fly.dataset.ring = page;
     fly.setAttribute('aria-label', { main: '小炫陪伴', closet: '换装', map: '导航' }[page]);
     fly.innerHTML =
@@ -573,7 +386,9 @@
     all[(n + d + all.length) % all.length].focus({ preventScroll: true });
   });
 
+  let openOnReturn = false;
   function showHomeBuddy() {
+    if (route !== 'home') { openOnReturn = true; location.hash = '#/home'; return; }
     launcher.classList.remove('bring-back');
     if (!active) {
       storeActive(true);
@@ -589,37 +404,60 @@
   }
 
   function homeSpot() {
-    if (route !== 'home' || pet.hidden || !automatic) return;
-    const w = innerWidth,
-      h = innerHeight;
-    const headline = q('.poem span').getBoundingClientRect(),
-      dock = q('#dock').getBoundingClientRect(),
-      bar = q('.folio').getBoundingClientRect();
-    const top = Math.max(headline.bottom, q('#lyTopbar').getBoundingClientRect().bottom, Math.min(168, h * 0.185));
-    const wide = w >= 960 && h >= 480;
-    let hh = wide ? Math.min(w * 0.121, h * 0.2, 193) : Math.min(h * 0.107, w * 0.24, 114);
-    let y = wide ? Math.min(h * 0.864, dock.top - 4) - hh - 9 : top + Math.max(8, h * 0.024);
-    if (!wide && h <= 500) {
-      hh = Math.min(h * 0.199, w * 0.114);
-      y = Math.max(top + 5, Math.min(h * 0.51, dock.top - hh - 2));
-    }
-    if (!wide && h > 500) {
-      if (h < 660 && w <= 560) {
-        y = top + 7;
-        hh = Math.min(hh, Math.max(48, h * 0.088));
+    const lake = q('#lake');
+    if (route !== 'home' || !lake || pet.hidden || !automatic || pet.dataset.play) return;
+    const top = q('#lyTopbar').offsetHeight;
+    const tools = lake.querySelector('.ly-photo-tools');
+    const area = lake.querySelector('.ly-photo-tow');
+    const small = innerWidth <= 1040;
+    const landscape = small && innerHeight <= 540 && innerWidth >= 540;
+    const height = small
+      ? landscape ? clip(innerHeight * .32, 96, 152) : clip(Math.min(innerWidth * .36, innerHeight * .19), 110, 180)
+      : clip(innerHeight * .23, 140, 280);
+    pet.style.width = Math.round(height * .8) + 'px';
+    pet.classList.toggle('by-heading', small);
+    const rect = area.getBoundingClientRect();
+    const x = Math.min(innerWidth - pet.offsetWidth - 12, Math.max(rect.right, tools.getBoundingClientRect().right) + 12);
+    const y = small && !landscape ? tools.getBoundingClientRect().bottom + 14
+      : Math.min(innerHeight - pet.offsetHeight - 18, rect.bottom - pet.offsetHeight / 2);
+    position(x, Math.max(top, y + scrollY));
+    clipAtHeader();
+  }
+  // On a stacked page the default spot scrolls away with the heading, behind the sticky header.
+  function clipAtHeader() {
+    if (pet.hidden || !pet.classList.contains('by-heading')) return;
+    pet.style.setProperty('--page-offset', clip(scrollY, 0, 220) + 'px');
+  }
+  window.addEventListener('scroll', clipAtHeader, { passive: true });
+  const layoutObserver = new ResizeObserver(() => {
+    if (route === 'home' && !drag) homeSpot();
+  });
+  layoutObserver.observe(q('#lyTopbar'));
+  layoutObserver.observe(q('#lake .ly-photo-tools'));
+  // Keep the shoreline controls clear of the board, navigation and content cards.
+  function openSpot(x, y, margin, avoid = []) {
+    const rects = [...document.querySelectorAll(
+      '.ly-topbar,.ly-pool-card,.ly-home-copy,.ly-bottle-cta,.ly-photo-tools,#buddy'
+    )].filter(el => el.checkVisibility?.() !== false).map(el => el.getBoundingClientRect()).filter(b => b.width);
+    const north = q('#lyTopbar').getBoundingClientRect().bottom;
+    let score = Infinity, best = [x, y];
+    function tryPoint(a, b) {
+      if (a < margin || b < north + margin || a > innerWidth - margin || b > innerHeight - margin) return;
+      let cost = Math.hypot(a - x, b - y);
+      for (const r of rects) {
+        const gap = Math.hypot(Math.max(0,r.left-a,a-r.right), Math.max(0,r.top-b,b-r.bottom));
+        cost += 200 * Math.max(0,margin-gap);
       }
-      const bottom = bar.width ? bar.top : dock.top;
-      hh = Math.min(hh, (bottom - top) * 0.24);
+      for (const p of avoid) cost += 200 * Math.max(0,margin+24-Math.hypot(a-p[0],b-p[1]));
+      if (cost < score) { score = cost; best = [a,b]; }
     }
-    if (w <= 560 && h > 500 && h <= 765) {
-      y = q('#lyTopbar').getBoundingClientRect().bottom + 2;
-      hh = Math.min(63, Math.max(53, h * 0.087));
-    } else if (!wide && h > 500) {
-      y = top + Math.max(6, h * 0.012);
-      hh = Math.min(hh, h * 0.098);
+    tryPoint(x,y);
+    if (score) {
+      const step = Math.max(12,Math.round(Math.min(innerWidth, innerHeight)/40));
+      for(let a=margin; a<innerWidth-margin; a+=step)
+        for(let b=north+margin; b<innerHeight-margin; b+=step) tryPoint(a,b);
     }
-    pet.style.width = Math.round(Math.max(46, hh * 0.8)) + 'px';
-    position(w - pet.offsetWidth - (w <= 560 && h <= 765 ? 9 : Math.max(19, w * (wide ? 0.052 : 0.046))), y);
+    return best;
   }
   function mini() {
     refreshLook();
@@ -630,8 +468,7 @@
     }
     pet.innerHTML =
       '<div class="say" role="status"></div>' +
-      btn('buddy', avatar(), '小炫，点击展开互动菜单，拖动换位置', 'mini-model') +
-      btn('quick', ic('map'), '导航', 'quick');
+      btn('buddy', avatar(), '小炫，点击展开互动菜单，拖动换位置', 'mini-model');
     pet.querySelector('.mini-model').setAttribute('aria-expanded', 'false');
     pet.querySelector('.mini-model').setAttribute('aria-controls', 'friend');
     homeSpot();
@@ -640,18 +477,18 @@
     requestAnimationFrame(homeSpot);
   }
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !dlg.open && !fly.hidden) {
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !fly.hidden) {
       e.preventDefault();
-      if (wheel === 'main') closeFly(true);
+      if (wheel === 'main' || (wheel === 'map' && lastTrigger === shortcut)) closeFly(true);
       else showFly('main', null, true);
     }
   });
   document.addEventListener('pointerdown', (e) => {
-    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !dlg.open)
+    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !shortcut.contains(e.target) && !document.querySelector('dialog[open]'))
       closeFly();
   });
   document.addEventListener('focusin', (e) => {
-    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !dlg.open)
+    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !shortcut.contains(e.target) && !document.querySelector('dialog[open]'))
       closeFly();
   });
   new ResizeObserver(() => {
@@ -663,6 +500,7 @@
     automatic = true;
     homeSpot();
     positionFly();
+    requestAnimationFrame(homeSpot);
   });
 
   function say(s) {
@@ -1073,7 +911,8 @@
       if (priority === 'high' && inflight.has(i)) inflight.get(i).fetchPriority = 'high';
       return bank.get(i);
     }
-    const img = imageAt('/stars/liyuxuan/assets/companion/m-step' + i + '.webp', priority);
+    const suffix = i === 1 || i === 3 ? '-v2' : '';
+    const img = imageAt('/stars/liyuxuan/assets/companion/m-step' + i + suffix + '.webp', priority);
     inflight.set(i, img);
     const task = img
       .decode()
@@ -1326,12 +1165,8 @@
     still?.stop();
     const target = pet.getBoundingClientRect(),
       ui = document.createElement('div');
-    const left = clip(
-      target.x + target.width / 2 + (target.left > innerWidth / 2 ? -1 : 1) * (target.width * 0.5 + 48),
-      40,
-      innerWidth - 40,
-    );
-    const top = clip(target.y + target.height * 0.5, 40, innerHeight - 40);
+    const [left,top] = openSpot(target.x + target.width / 2 + (target.left > innerWidth / 2 ? -85 : 85),
+      target.y + target.height / 2, 36);
     ui.className = 'lyx tackle';
     ui.dataset.state = 'wait';
     ui.innerHTML =
@@ -1785,12 +1620,8 @@
       floor = r.bottom + 0.01 * h;
     let x = clip(cx + side * reach, 24, innerWidth - 24),
       y = clip(floor - h * 0.082, 68, innerHeight - 30);
-    // Plan the cast for open water, independent of the departing photo.
-    const north = q('#lyTopbar').getBoundingClientRect().bottom;
-    const south = q('#dock').getBoundingClientRect().top;
-    const space = south - north;
-    if (space > 120) y = clip(y, north + Math.min(94, space * 0.35), south - Math.min(61, space * 0.2));
     if (action === 'feed' && offer) [x, y] = offer;
+    else [x,y] = openSpot(x, y, 24);
     const canvas = document.createElement('canvas');
     canvas.className = 'pet-water';
     canvas.setAttribute('aria-hidden', 'true');
@@ -1825,8 +1656,7 @@
       bag = null,
       stars = [],
       from = null;
-    const reachX = clip(x + side * clip(h * 0.56, 56, 88), 39, innerWidth - 39);
-    const reachY = clip(y - clip(h * 0.43, 35, 60), 43, innerHeight - 45);
+    const [reachX,reachY] = openSpot(x + side * clip(h * .56,56,88), y - clip(h * .43,35,60), 36, [[x,y]]);
     if (action === 'fish') {
       tackle.className = 'lyx tackle';
       tackle.innerHTML =
@@ -3501,7 +3331,7 @@
       if (obj.early) obj.change(...obj.early);
       else if (obj.pending) start(obj.pending, true);
       draw(0, false, face);
-      obj.raf = requestAnimationFrame(tick);
+      if (!document.hidden) obj.raf = requestAnimationFrame(tick);
     });
   }
 
@@ -3530,6 +3360,7 @@
       if (!skipClick) requestPose('carry');
       skipClick = true;
       automatic = false;
+      pet.classList.remove('by-heading');
       closeFly();
       position(drag[2] + dx, drag[3] + dy);
       const b = pet.getBoundingClientRect();
@@ -3557,15 +3388,6 @@
     if (!b) return;
     const [a, v] = b.dataset.do.split('-'),
       i = Number(v);
-    if (a === 'close') dlg.close();
-    if (a === 'write') write();
-    if (a === 'read') read(i);
-    if (a === 'like') likeNote(b);
-    if (a === 'prev' || a === 'next') {
-      batch += a === 'next' ? 1 : -1;
-      fill();
-    }
-    if (a === 'other' || a === 'random') pick();
     if (a === 'look') changeLook(i);
     if (a === 'collection') {
       openBook();
@@ -3599,10 +3421,6 @@
       const k = touchKind(b, e);
       requestPose(k);
     }
-    if (a === 'quick') {
-      if (!fly.hidden && wheel === 'map') closeFly();
-      else showFly('map', b);
-    }
     if (a === 'dismiss') closeFly(true);
     if (a === 'orbit') showFly('main', null, b.matches(':focus-visible'));
     if (a === 'hide') {
@@ -3618,27 +3436,16 @@
     }
     if (a === 'closet' || a === 'map') showFly(a, null, b.matches(':focus-visible'));
   });
-  function render(name, incoming) {
-    if (route === name) {
-      if (name === 'wall') refreshWall(incoming);
-      return;
-    }
+  function render(name) {
+    if (!launcher.isConnected) q('#lyMore').before(launcher);
+    if (name === 'home') q('#quickSlot').append(shortcut);
+    if (route === name) { homeSpot(); return; }
     closeFly();
-    if (dlg.open) dlg.close();
+    still?.stop();
     if (book.open) exitBook();
     route = name;
-    const wall = name === 'wall';
-    root.hidden = !wall;
-    q('#lyShell').inert = wall;
-    document.body.classList.toggle('lx-design', wall);
-    document.body.classList.toggle('lx-mail', wall);
-    if (wall) {
-      document.title = '漂流瓶 · 鲤鱼炫';
-      notes = incoming.notes || [];
-      pond();
-      root.querySelector('h1').focus({ preventScroll: true });
-    } else root.replaceChildren();
     mini();
+    if (openOnReturn && name === 'home') { openOnReturn = false; requestAnimationFrame(showHomeBuddy); }
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -3648,5 +3455,5 @@
   });
   launcher.setAttribute('aria-controls', 'friend');
   launcher.setAttribute('aria-expanded', 'false');
-  window.LyCompanion = { open: showHomeBuddy, render, shoreTap, refreshWall, notice };
+  window.LyCompanion = { open: showHomeBuddy, render, shoreTap };
 })();
