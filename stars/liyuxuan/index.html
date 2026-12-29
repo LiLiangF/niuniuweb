@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/stars/liyuxuan/style.css?v=__V_CSS__">
 <link rel="stylesheet" href="/stars/liyuxuan/portraits.css?v=__V_CSS__">
 <link rel="stylesheet" href="/stars/liyuxuan/companion.css?v=__V_CSS__">
+<link rel="stylesheet" href="/stars/liyuxuan/theme.css?v=__V_CSS__">
 </head>
 <body class="ly-font-pending ly-opening">
 <div class="ly-shell" id="lyShell">
@@ -30,11 +31,11 @@
 
       <nav class="ly-nav" id="dock" aria-label="鲤鱼炫站内导航">
         <a class="ly-nav-link is-on" href="#/home" data-route="home"><i aria-hidden="true"></i><span>池面</span></a>
-        <a class="ly-nav-link" href="#/archive" data-route="archive"><i aria-hidden="true"></i><span>鱼塘档案</span></a>
-        <a class="ly-nav-link" href="#/clips" data-route="clips"><i aria-hidden="true"></i><span>水下切片</span></a>
-        <a class="ly-nav-link" href="#/gallery" data-route="gallery"><i aria-hidden="true"></i><span>倒影图库</span></a>
+        <a class="ly-nav-link" href="#/archive" data-route="archive" aria-label="鱼塘档案"><i aria-hidden="true"></i><span><span class="nav-prefix">鱼塘</span>档案</span></a>
+        <a class="ly-nav-link" href="#/clips" data-route="clips" aria-label="水下切片"><i aria-hidden="true"></i><span><span class="nav-prefix">水下</span>切片</span></a>
+        <a class="ly-nav-link" href="#/gallery" data-route="gallery" aria-label="倒影图库"><i aria-hidden="true"></i><span><span class="nav-prefix">倒影</span>图库</span></a>
         <a class="ly-nav-link" href="#/wall" data-route="wall"><i aria-hidden="true"></i><span>漂流瓶</span></a>
-        <a class="ly-nav-link" href="#/submit" data-route="submit"><i aria-hidden="true"></i><span>投放投稿</span></a>
+        <a class="ly-nav-link" href="#/submit" data-route="submit" aria-label="投放投稿"><i aria-hidden="true"></i><span><span class="nav-prefix">投放</span>投稿</span></a>
         <button type="button" data-panel="more" class="ly-nav-link ly-more" id="lyMore" aria-expanded="false" aria-controls="lyMorePanel"><i aria-hidden="true"></i>更多</button>
         <div id="lyMorePanel" hidden>
           <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
@@ -45,9 +46,9 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
             <span>轮换维护</span>
           </button>
-          <button type="button" class="ly-nav-link" data-info="live">直播数据</button>
-          <button type="button" class="ly-nav-link" data-info="notice">鱼塘公告</button>
-          <button type="button" class="ly-nav-link" data-info="weather">鱼塘天气</button>
+          <button type="button" class="ly-nav-link" data-info="live"><svg class="nav-symbol" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg>直播数据</button>
+          <button type="button" class="ly-nav-link" data-info="notice"><svg class="nav-symbol" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5l12-4v16L8 15H3zM8 7v8m-3 0 2 6h4l-2-5"/></svg>鱼塘公告</button>
+          <button type="button" class="ly-nav-link" data-info="weather"><svg class="nav-symbol" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="scale(.375)" stroke-width="4.4"><path d="M32 4v6m0 44v6M4 32h6m44 0h6M12 12l5 5m30 30 5 5M12 52l5-5m30-30 5-5"/><circle cx="32" cy="32" r="14"/></g></svg>鱼塘天气</button>
         </div>
       </nav>
 

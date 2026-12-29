@@ -145,7 +145,14 @@
     glint(tabs[nextGlint++ % tabs.length]);
   }, 6200);
 
-  function syncNav() { document.querySelectorAll('[data-route]').forEach(function (a) { a.classList.toggle('is-on', a.getAttribute('data-route') === state.route); }); }
+  function syncNav() {
+    document.querySelectorAll('[data-route]').forEach(link => {
+      const current = link.dataset.route === state.route;
+      link.classList.toggle('is-on', current);
+      if (current) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
   function syncTopbar() { var topbar = document.getElementById('lyTopbar'); if (topbar) topbar.classList.toggle('is-scrolled', window.scrollY > 22); }
   function connectionText() { return !state.realLoaded && (retryBox.hidden || refreshing) ? '连接中…' : '暂时无法获取'; }
   function updateLive(d) {
