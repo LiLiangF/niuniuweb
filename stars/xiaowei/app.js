@@ -62,7 +62,7 @@
     clearNewYearTimer();
     const host=document.createElement('div'),epoch=++newYearEpoch;
     newYearHost=host;document.body.append(host);
-    import('/stars/xiaowei/new-year-2027.js?v='+encodeURIComponent(version)).then(mod=>{
+    import('/stars/xiaowei/new-year-2027.js?v='+encodeURIComponent(cssVersion)).then(mod=>{
       if(epoch!==newYearEpoch||route!=='home'||!host.isConnected)return;
       let auto=!newYearSeen;
       try{auto=auto&&!sessionStorage.getItem('xiaowei.newYear.2027');}catch{}

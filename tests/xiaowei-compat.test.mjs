@@ -835,11 +835,26 @@ test('new-year 2027 splash & card triggers strictly at 2026-12-31 00:00:00 UTC+8
   const local=makeHarness('127.0.0.1','?newyear=1');
   assert.equal(local.isNewYearActive(),true);
 
-  // Verify updated hashed New Year audio exists on disk and stroke timeline matches ~7.25s voice
+  // Verify dynamic import uses cssVersion (star-dir cache buster), hashed assets exist, and hardening guards hold
+  assert.match(app,/import\('\/stars\/xiaowei\/new-year-2027\.js\?v='\+encodeURIComponent\(cssVersion\)\)/);
   const nyJs=read('stars/xiaowei/new-year-2027.js');
   const mAudio=nyJs.match(/"new-year-2027\.mp3":\s*"([^"]+)"/);
   assert.ok(mAudio,'new-year-2027.mp3 hashed mapping exists');
   assert.ok(fs.existsSync(new URL('../stars/xiaowei/assets/new-year/'+mAudio[1],import.meta.url)),'mapped audio file exists');
+  const mDesktop=nyJs.match(/'(opening-desktop-[0-9a-f]{12}\.mp4)'/);
+  const mMobile=nyJs.match(/'(opening-mobile-[0-9a-f]{12}\.mp4)'/);
+  assert.ok(mDesktop && mMobile,'hashed desktop and mobile opening MP4s referenced');
+  for(const [label,name,maxBytes] of [['desktop',mDesktop[1],2*1024*1024],['mobile',mMobile[1],1024*1024]]){
+    const fileUrl=new URL('../stars/xiaowei/assets/new-year/'+name,import.meta.url);
+    assert.ok(fs.existsSync(fileUrl),label+' MP4 exists on disk: '+name);
+    const stat=fs.statSync(fileUrl);
+    assert.ok(stat.size>0 && stat.size<=maxBytes,label+' MP4 stays within 2C4G budget: '+stat.size);
+  }
+  assert.match(read('stars/xiaowei/assets/new-year/hanzi-writer-data-license.txt'),/^ARPHIC PUBLIC LICENSE\r?\n/);
+  assert.equal((nyJs.match(/xwr-invite-writing/g)||[]).length,1,'xwr-invite-writing SVG is deduplicated');
+  assert.match(nyJs,/const cleanXmlText\s*=\s*value\s*=>\s*String\(value\s*\?\?\s*''\)\.replace\(\/\[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\uFFFE\\uFFFF\]\/g,\s*''\)/);
+  assert.match(nyJs,/if\s*\(changed && dialog\.classList\.contains\('reading'\)\)\s*\{\s*leave\(true\);\s*return;\s*\}/);
+  assert.match(nyJs,/if\(document\.hidden\)\{cancelPrepare\(\);clearStallTimer\(\);/);
   assert.match(nyJs,/const XWR_SIGN_START = 7020;/);
   assert.match(nyJs,/const XWR_FINALE_AT = XWR_SIGN_START \+ XWR_SIGN_DUR;/);
   assert.match(nyJs,/xwr-intro-finish/);
