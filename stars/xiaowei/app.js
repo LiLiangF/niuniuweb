@@ -4,6 +4,32 @@
   const page = $('#page'), menu = $('#menu'), toggle = $('#toggle'), viewer = $('#viewer');
   const version = new URL(document.currentScript.src).searchParams.get('v') || 'dev';
   const cssVersion=new URL(document.querySelector('link[href*="/stars/xiaowei/style.css"]').href).searchParams.get('v')||'dev';
+  // 2027 新年贺卡预埋：合并后默认不展示、不请求素材。
+  // 由维护者在正式活动开始时将此开关改为 true；不在浏览器内设置自动日期。
+  const NEW_YEAR_2027_ENABLED = false;
+  const newYearPreview = ['127.0.0.1','localhost','[::1]'].includes(location.hostname) &&
+    new URLSearchParams(location.search).get('newyear') === '1';
+  let newYearHost, newYearController, newYearEpoch=0, newYearSeen=false;
+  function unmountNewYearHome(){
+    ++newYearEpoch;
+    newYearController?.destroy();newYearController=null;
+    newYearHost?.remove();newYearHost=null;
+  }
+  function mountNewYearHome(){
+    if((!NEW_YEAR_2027_ENABLED&&!newYearPreview)||newYearHost)return;
+    const host=document.createElement('div'),epoch=++newYearEpoch;
+    newYearHost=host;document.body.append(host);
+    import('/stars/xiaowei/new-year-2027.js?v='+encodeURIComponent(version)).then(mod=>{
+      if(epoch!==newYearEpoch||route!=='home'||!host.isConnected)return;
+      let auto=!newYearSeen;
+      try{auto=auto&&!sessionStorage.getItem('xiaowei.newYear.2027');}catch{}
+      newYearController=mod.mountNewYear(host,cssVersion,auto);
+      newYearSeen=true;
+      try{sessionStorage.setItem('xiaowei.newYear.2027','1');}catch{}
+    }).catch(()=>{if(epoch===newYearEpoch)unmountNewYearHome();});
+  }
+  window.addEventListener('pagehide',unmountNewYearHome);
+  window.addEventListener('pageshow',()=>{if(route==='home')mountNewYearHome();});
   let voiceHost, voiceController, voiceLoading;
   function mountVoiceView(){
     const target=page.querySelector('[data-voice-host]');
@@ -832,6 +858,7 @@
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
       <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
     if(route==='home'){
+      mountNewYearHome();
       readingCredit=false;lastTailKey='';$('.credit-echo').replaceChildren();
       if(window.XiaoweiRabbitStage){
         window.XiaoweiRabbitStage.mount(page,rabbitCtx());
@@ -903,6 +930,7 @@
     const commit=()=>{
       if(id!==navigationId){incoming?.remove();return}
       if(route==='home'){
+        unmountNewYearHome();
         painting=false;
         window.XiaoweiRabbitStage?.unmount();
         const last=$('#photos .frame:last-child');

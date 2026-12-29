@@ -1,0 +1,754 @@
+
+*{box-sizing:border-box}
+button{cursor:pointer;color:inherit;border:none;background:none;padding:0;font:inherit}
+dialog{max-width:100vw} h1{font:italic 60px Georgia;margin:0}
+/* 2027 · 元旦来信 */
+.xwr-letter-link {
+  color:var(--xwr-accent); font-weight:600; font-size:14px; line-height:1.6; padding:6px 12px;
+  border:1px solid currentColor; border-radius:20px;
+}
+.xwr-letter {
+  width:min(470px,94vw,68dvh); max-height:96dvh; margin:auto;
+  padding:0; border:0; border-radius:16px; color:#ffedc7;
+  box-shadow:0 25px 90px #24071080; background:#841123;
+  font-family:"Kaiti SC",KaiTi,"Noto Serif CJK SC",serif;
+}
+.xwr-letter::backdrop { background:rgba(34,9,21,.74); }
+.xwr-letter button { position:static; padding:10px 14px; font:14px/1.4 system-ui,sans-serif; }
+.xwr-letter .xwr-enter { position:absolute; inset:12px 10px auto auto; z-index:2; font-size:12px; }
+.xwr-letter button:focus-visible { outline:1px solid currentColor; outline-offset:-4px; }
+.xwr-cover {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:min(638px,128vw,92dvh); position:relative; isolation:isolate;
+  padding:42px 20px 17px; text-align:center; border-radius:inherit;
+  outline:1px solid #edc18188; outline-offset:-9px;
+  background:radial-gradient(ellipse at 50% 36%,#db523e 0%,#ab1826 49%,#6c071b 100%);
+}
+.xwr-plum { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1; }
+.xwr-year {
+  display:flex; align-items:center; gap:9px; font:italic clamp(34px,10vw,50px)/1 Georgia,serif;
+  color:#ffdea3; text-shadow:0 2px 3px #781228;
+}
+.xwr-year::before,.xwr-year::after { content:''; width:34px; height:1px; background:#ffd49299; }
+.xwr-envelope { width:min(62%,27dvh); margin:4% auto 5%; transform:rotate(-7deg); filter:drop-shadow(0 12px 10px #4d001966); }
+.xwr-envelope svg,.xwr-writing { display:block; width:100%; height:auto; }
+.xwr-greeting { max-width:100%; font-size:clamp(15px,4.4vw,20px); letter-spacing:.06em; line-height:1.55; overflow-wrap:anywhere; }
+.xwr-greeting strong { color:#ffe4ab; font-size:1.15em; }
+.xwr-address {
+  box-sizing:border-box; display:flex; align-items:center; gap:12px; width:min(92%,302px);
+  padding:8px 12px; margin:16px auto; border:1px solid #ffd19e77;
+  border-radius:9px; color:#ffebc7; background:#5c001c42; font:14px system-ui;
+}
+.xwr-address:focus-within { border-color:#ffe5bb; }
+.xwr-address input {
+  flex:1; min-width:0; font:inherit; color:white; background:transparent;
+  padding:3px 0 3px 12px; outline:none; border:0; border-left:1px solid #ffd19e66;
+}
+.xwr-address input::placeholder { color:#ffd6c8b8; font-size:13px; }
+.xwr-letter .xwr-listen {
+  background:linear-gradient(#fff4d6,#f4c889); color:#841221; border-radius:40px;
+  padding:12px 32px; font-weight:700; box-shadow:0 5px 14px #5a051995;
+}
+.xwr-letter .xwr-silent { margin-top:4px; font-size:13px; }
+.xwr-letter.reading { color:#922629; background:#fff1d8; }
+.xwr-letter:not(.reading) .xwr-paper,.xwr-letter.reading .xwr-cover { display:none; }
+.xwr-letter.reading .xwr-enter { inset:16px 10px auto auto; font-size:11px; padding:5px 12px; }
+.xwr-paper-bar { display:flex; align-items:center; justify-content:space-between; padding:6px 16px 10px; }
+.xwr-paper small { font:12px/1.8 system-ui; color:#875146; }
+.xwr-letter .xwr-save { background:#98202b; color:#fff1d8; border-radius:30px; padding:9px 18px; }
+@media(prefers-reduced-motion:no-preference) {
+  .xwr-letter[open] { animation:xwr-unseal .4s ease-out; }
+  .xwr-paper { animation:xwr-unseal .32s ease-out; }
+  .xwr-writing [data-at] { stroke-dasharray:1; stroke-dashoffset:1; }
+  @keyframes xwr-unseal { from { opacity:0; transform:translateY(18px) rotate(-2deg); } }
+}
+.xwr-writing .xwr-nib {
+  pointer-events:none; stroke:#ffc531; stroke-width:5;
+  filter:drop-shadow(0 0 2px #ffb114) drop-shadow(0 0 4px #ffbd4688);
+}
+.xwr-cover [hidden] {display:none!important;}
+.xwr-greeting {margin-bottom:14px;}
+.xwr-loading {padding:18px 0;}
+.xwr-address {margin-top:0;}
+.xwr-letter .xwr-hand { display:block; width:auto; max-width:100%; margin:0 auto; }
+.xwr-letter .xwr-greeting strong {display:block; margin-bottom:3px;}
+.xwr-year span {display:grid; justify-items:center; gap:2px;}
+/* Fixed cover copy uses the same vector handwriting as the paper. */
+.xwr-cover .xwr-greeting { display:grid; justify-items:center; gap:1px; margin-bottom:13px; }
+.xwr-cover .xwr-greeting strong { margin-bottom:0; }
+.xwr-cover .xwr-greeting > svg:last-child { margin-top:1px; }
+.xwr-year { font-family:inherit; }
+.xwr-cover .xwr-envelope { margin:3% auto calc(3% + 14px); }
+
+.xwr-letter .xwr-replay { color:inherit; padding:8px; font-size:13px; text-decoration:underline; }
+.xwr-paper-bar { flex-wrap:wrap; }
+
+.xwr-cover .xwr-greeting { width:100%; min-width:0; grid-template-columns:minmax(0,1fr); }
+.xwr-cover .xwr-greeting strong { width:100%; display:grid; place-items:center; min-width:0; }
+.xwr-cover .xwr-greeting strong .xwr-hand { max-width:95%; margin:auto; }
+.xwr-cover .xwr-address { position:relative; justify-content:center; }
+.xwr-cover .xwr-address input { text-align:center; padding:3px 0; border:0; font-size:16px; }
+.xwr-cover .xwr-address span { display:none; }
+.xwr-cover .xwr-address.filled { height:46px; padding:0; border:0; background:none; }
+.xwr-cover .xwr-address.filled input { position:absolute; inset:0; width:100%; opacity:0; cursor:text; }
+.xwr-cover .xwr-address.filled span { display:block; padding:6px; color:#ffe4b9; font-size:12px; text-decoration:underline; }
+
+.xwr-cover .xwr-address input {
+  font:24px/1.2 "KaiTi","STKaiti",cursive;
+  padding:0; color:#ffe4ab;
+}
+.xwr-cover .xwr-address input::placeholder { font:13px/1.4 system-ui,sans-serif; }
+
+.xwr-field-ink { position:absolute; inset:2px 10px; pointer-events:none; display:grid; place-items:center; }
+.xwr-field-ink svg { height:31px; max-width:100%; }
+.xwr-address.filled .xwr-field-ink,.xwr-address input:placeholder-shown + .xwr-field-ink { display:none; }
+.xwr-cover .xwr-address input:not(:placeholder-shown) { color:transparent; caret-color:#ffdfa8; }
+@media(prefers-reduced-motion:no-preference) {
+  .xwr-cover-stroke { stroke-dasharray:1; animation:xwr-draw-id linear both; }
+  @keyframes xwr-draw-id { from {stroke-dashoffset:1} to {stroke-dashoffset:0} }
+}
+
+/* V23 · theatre of a red-and-gold New Year letter */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 14% 18%,#ffd89728,transparent 28%),radial-gradient(ellipse at 89% 74%,#ffb66d22,transparent 28%),radial-gradient(ellipse at 50% 100%,#ffdb8d13,transparent 40%)}
+.xwr-letter-link{background:#ffde9c12;box-shadow:0 4px 18px #45102266;transition:background .2s,transform .2s}
+.xwr-letter-link:hover{background:#ffde9c2a;transform:translateY(-1px)}
+.xwr-letter{border:1px solid #ffda9980;box-shadow:0 0 0 1px #792429,0 27px 70px #250813aa,0 0 60px #f2be6b22;overflow:auto}
+.xwr-letter::backdrop{background:radial-gradient(ellipse at 50% 35%,#b94a3440,transparent 55%),rgba(31,7,17,.84);backdrop-filter:blur(3px)}
+.xwr-cover{outline-color:#f9d48bb0;background:radial-gradient(ellipse at 45% 25%,#ef784f 0%,#c12830 41%,#8b1227 76%,#610c23 100%);overflow:hidden}
+.xwr-cover::before{content:"";position:absolute;inset:8px;pointer-events:none;border-radius:12px;border:1px solid #f4c97955;box-shadow:inset 0 0 22px #ffce7b12;z-index:-1}
+.xwr-cover::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(116deg,transparent 29%,#ffe1a017 43%,#fff3d636 49%,transparent 64%);opacity:0}
+.xwr-year{filter:drop-shadow(0 2px 5px #fff2b543)}
+.xwr-envelope{filter:drop-shadow(0 12px 12px #39000f88) drop-shadow(0 0 13px #ffd28f22)}
+.xwr-letter .xwr-listen{background:linear-gradient(110deg,#fff6d9,#f7d99e 54%,#f2b66e);border:1px solid #fff2c8;box-shadow:0 6px 19px #4e031a77,0 0 18px #ffd18028,inset 0 1px 1px #fff8e3;transition:transform .18s,filter .18s}
+.xwr-letter .xwr-listen:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.06)}
+.xwr-letter .xwr-listen:active:not(:disabled){transform:translateY(1px)}
+.xwr-letter.reading{background:#fff4de}
+.xwr-art{position:relative;isolation:isolate;overflow:hidden;line-height:0;background:#fff5de}
+.xwr-writing{position:relative;z-index:1}
+.xwr-art::before{content:"";position:absolute;inset:3%;z-index:2;pointer-events:none;border-radius:7px;box-shadow:inset 0 0 18px #ecae3e19;border:1px solid #ffdb9470}
+.xwr-art::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;background:linear-gradient(110deg,transparent 32%,#fff7da66 47%,#ffe2a64d 52%,transparent 65%);transform:translateX(-105%)}
+.xwr-fx{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.xwr-paper-bar{background:linear-gradient(180deg,#fff5dd,#f7e8c7);border-top:1px solid #c790531f;position:relative;z-index:5}
+.xwr-letter .xwr-save{background:linear-gradient(135deg,#bd3f3e,#89202e);box-shadow:0 3px 10px #7b27332c}
+.xwr-writing .xwr-nib{stroke:#ffd76b;stroke-width:5;filter:drop-shadow(0 0 2px #fff8c3) drop-shadow(0 0 5px #f8a52e)}
+@media(prefers-reduced-motion:no-preference){
+ .xwr-letter[open]{animation:xwr-v23-arrive .52s cubic-bezier(.19,1,.22,1) both}
+ .xwr-cover::after{animation:xwr-v23-cover 1.05s .35s ease-out both}
+ .xwr-letter.reading .xwr-paper{animation:xwr-v23-unfold .7s cubic-bezier(.19,1,.22,1) both;transform-origin:50% 15%}
+ .xwr-letter.reading .xwr-art::after{animation:xwr-v23-sweep 1.2s .12s ease-out both}
+ .xwr-art.xwr-finished::after{animation:xwr-v23-finale 1.2s ease-out both}
+ .xwr-art.xwr-finished::before{animation:xwr-v23-gold 1.2s ease-out}
+ @keyframes xwr-v23-arrive{from{opacity:0;transform:translateY(22px) scale(.965)}to{opacity:1;transform:none}}
+ @keyframes xwr-v23-cover{0%{opacity:0;transform:translateX(-65%)}30%{opacity:1}100%{opacity:0;transform:translateX(75%)}}
+ @keyframes xwr-v23-unfold{from{opacity:.3;transform:perspective(760px) rotateX(-7deg) translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+ @keyframes xwr-v23-sweep{0%{opacity:0;transform:translateX(-90%)}35%{opacity:.72}100%{opacity:0;transform:translateX(95%)}}
+ @keyframes xwr-v23-finale{0%{opacity:0;transform:translateX(-100%)}38%{opacity:.8}100%{opacity:0;transform:translateX(105%)}}
+ @keyframes xwr-v23-gold{0%,100%{box-shadow:inset 0 0 18px #ecae3e19}50%{box-shadow:inset 0 0 26px #f0b44c55,0 0 10px #efbc61a0}}
+}
+@media(prefers-reduced-motion:reduce){.xwr-fx{display:none}.xwr-cover::after,.xwr-art::after{display:none}}
+
+/* V24 · gilded presentation, lacquered cover, ceremonial envelope opening */
+body::before{background:radial-gradient(circle at 7% 17%,#ffe0a84d 0 1px,transparent 2px),radial-gradient(circle at 17% 64%,#ffca797a 0 1px,transparent 3px),radial-gradient(circle at 89% 20%,#ffdd9f55 0 1px,transparent 2px),radial-gradient(circle at 94% 76%,#e8b35f70 0 2px,transparent 3px),radial-gradient(ellipse at 50% 50%,#f1a9540c,transparent 49%);filter:drop-shadow(0 0 10px #ffd08365)}
+.xwr-letter{border:1px solid #f7d183b8;box-shadow:0 0 0 2px #580d22,0 0 0 4px #f0bd6550,0 28px 90px #200515c2,0 0 70px #ffc06527;overflow:auto}
+.xwr-letter::backdrop{background:radial-gradient(ellipse at 50% 35%,#d389504a,transparent 58%),radial-gradient(ellipse at 50% 20%,#812135a0,transparent 74%),rgba(24,5,17,.88);backdrop-filter:blur(5px)}
+.xwr-cover{background:radial-gradient(ellipse at 50% 18%,#ffae7140,transparent 42%),repeating-linear-gradient(135deg,#790c2408 0 2px,#ffd8a208 2px 3px,transparent 3px 14px),radial-gradient(ellipse at 40% 32%,#cf493c 0%,#aa182c 52%,#650c23 100%);outline-color:#ffe2a0a3}
+.xwr-cover::before{inset:8px;border:1px solid #efc676b0;box-shadow:inset 0 0 0 4px #75202944,inset 0 0 26px #ffd58f20,0 0 10px #ffb95122}
+.xwr-cover .xwr-envelope{position:relative;transform:rotate(-5deg);filter:drop-shadow(0 15px 14px #240612b5) drop-shadow(0 0 14px #ffdb892e)}
+.xwr-envelope::before{content:"";position:absolute;inset:10% -8% -8%;background:radial-gradient(ellipse,#ffd08740,transparent 62%);z-index:-1;pointer-events:none}
+.xwr-letter .xwr-listen{border-color:#fff2c9;box-shadow:0 7px 18px #43061790,0 0 0 3px #f1c97b22,0 0 22px #ffcc7a2e,inset 0 1px 0 #fff8e2}
+.xwr-letter .xwr-enter{color:inherit;text-shadow:0 1px 2px #300a1525}
+.xwr-gilded{position:absolute;inset:12px;z-index:1;pointer-events:none;border:1px solid #fbd48366;border-radius:10px}
+.xwr-gilded span{position:absolute;width:31px;height:31px;color:#f2c36b;border-top:2px solid currentColor;border-left:2px solid currentColor;border-radius:5px 0 0 0;filter:drop-shadow(0 1px 1px #5f162655)}
+.xwr-gilded span::before{content:"";position:absolute;top:5px;left:5px;width:18px;height:18px;border:1px solid currentColor;border-radius:2px 0 14px 0;opacity:.68}
+.xwr-gilded span::after{content:"";position:absolute;top:8px;left:8px;width:5px;height:5px;background:#fff0b9;transform:rotate(45deg);box-shadow:0 0 6px #ffd774}
+.xwr-gilded span:nth-child(1){top:0;left:0}.xwr-gilded span:nth-child(2){top:0;right:0;transform:rotate(90deg)}.xwr-gilded span:nth-child(3){bottom:0;right:0;transform:rotate(180deg)}.xwr-gilded span:nth-child(4){bottom:0;left:0;transform:rotate(270deg)}
+.xwr-paper{background:linear-gradient(145deg,#ffe8b8,#c49144 55%,#fff0c5);position:relative;isolation:isolate}
+.xwr-art{background:#fff8e7}
+.xwr-art::before{inset:4px;border:1px solid #eed3a65e;border-radius:3px;box-shadow:inset 0 0 12px #a86b191b}
+.xwr-page-foil{position:absolute;inset:6px;pointer-events:none;z-index:2;border:1px solid #eecb8a6e;box-shadow:0 0 1px #e9c06b;overflow:hidden}
+.xwr-page-foil::before,.xwr-page-foil::after{content:"";position:absolute;left:10%;right:10%;height:2px;background:linear-gradient(90deg,transparent,#9d651b,#f6d991,#fff6d0,#f1c779,#9d651b,transparent);opacity:.85}
+.xwr-page-foil::before{top:0}.xwr-page-foil::after{bottom:0}
+.xwr-page-foil span{position:absolute;width:12px;height:12px;border:1px solid #ac7c30;border-radius:0 0 6px 0;transform:rotate(45deg);background:linear-gradient(135deg,#ffedb5,#d4a54e);box-shadow:0 0 3px #dcb35744;opacity:.78}
+.xwr-page-foil span:nth-child(1){top:-6px;left:-6px}
+.xwr-page-foil span:nth-child(2){top:-6px;right:-6px}
+.xwr-page-foil span:nth-child(3){bottom:-6px;right:-6px}
+.xwr-page-foil span:nth-child(4){bottom:-6px;left:-6px}
+.xwr-paper-bar{background:linear-gradient(180deg,#fff6dd,#f6e4bd);box-shadow:inset 0 1px 0 #fffaf0;border-top:1px solid #cc9d5933}
+.xwr-letter .xwr-save{border:1px solid #be6c4d;box-shadow:0 3px 9px #7b273328,inset 0 1px 0 #ffd29842}
+.xwr-ceremony{position:absolute;top:0;left:0;width:100%;height:100%;z-index:8;isolation:isolate;overflow:hidden;pointer-events:none;display:none}
+.xwr-ceremony .xwr-panel{position:absolute;top:0;bottom:0;width:53%;background:radial-gradient(ellipse at 35% 25%,#f2ac6055,transparent 40%),repeating-linear-gradient(45deg,#ffcc8710 0 1px,transparent 1px 12px),linear-gradient(150deg,#b93039,#7b0e26 70%,#530d24);box-shadow:inset 0 0 0 7px #6f0e256e,inset 0 0 0 8px #e9be6b9c,inset 0 0 20px #18061166,0 8px 25px #350a1d6e}
+.xwr-ceremony .xwr-panel::after{content:"";position:absolute;inset:13px;border:1px solid #ffe1a05e}
+.xwr-ceremony .xwr-panel:first-child{left:0;clip-path:polygon(0 0,100% 0,100% 38%,89% 50%,100% 62%,100% 100%,0 100%)}
+.xwr-ceremony .xwr-panel:nth-child(2){right:0;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 62%,11% 50%,0 38%)}
+.xwr-seal-flare{position:absolute;top:50%;left:50%;width:clamp(64px,18vw,106px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 33% 23%,#f7a06d,#a9212c 45%,#5e0c24 87%);border:3px double #ffce7e;box-shadow:0 0 0 4px #8b172757,0 0 24px #ffb95966,0 6px 16px #3606168a}
+.xwr-seal-flare::before{content:"";position:absolute;inset:10%;border:1px solid #ffdb84aa;border-radius:50%}
+.xwr-seal-flare::after{content:"";position:absolute;inset:30%;border:2px solid #ffdc90;transform:rotate(45deg);border-radius:50% 0 50% 0;box-shadow:0 0 12px #e5a65088}
+@media(prefers-reduced-motion:no-preference){
+ .xwr-letter.xwr-opening .xwr-ceremony{display:block;animation:xwr-v24-vanish 1.26s ease-out both}
+ .xwr-opening .xwr-panel:first-child{animation:xwr-v24-left 1s .12s cubic-bezier(.23,.82,.25,1) both}
+ .xwr-opening .xwr-panel:nth-child(2){animation:xwr-v24-right 1s .12s cubic-bezier(.23,.82,.25,1) both}
+ .xwr-opening .xwr-seal-flare{animation:xwr-v24-seal .62s ease-out both}
+ .xwr-letter.reading .xwr-paper{animation:xwr-v24-rise 1.15s .05s cubic-bezier(.18,.92,.25,1) both}
+ .xwr-letter.reading .xwr-art::after{animation:xwr-v23-sweep 1.1s .62s ease-out both}
+ .xwr-letter.reading .xwr-art.xwr-finished::after{animation:xwr-v23-finale 1.2s ease-out both}
+ .xwr-cover .xwr-envelope{animation:xwr-v24-envelope .88s .18s cubic-bezier(.17,.85,.25,1) both}
+ @keyframes xwr-v24-envelope{from{opacity:0;transform:translateY(20px) rotate(-13deg) scale(.93)}to{opacity:1;transform:rotate(-5deg) scale(1)}}
+ @keyframes xwr-v24-seal{0%{opacity:1;transform:translate(-50%,-50%) scale(1)}38%{opacity:1;transform:translate(-50%,-50%) scale(1.13);box-shadow:0 0 0 8px #ffd67b55,0 0 32px #ffd387}100%{opacity:0;transform:translate(-50%,-50%) scale(1.7);box-shadow:0 0 0 20px #ffd17b00}}
+ @keyframes xwr-v24-left{0%{transform:translateX(0)}100%{transform:translateX(-108%) rotate(-2deg)}}
+ @keyframes xwr-v24-right{0%{transform:translateX(0)}100%{transform:translateX(108%) rotate(2deg)}}
+ @keyframes xwr-v24-vanish{0%,82%{visibility:visible;opacity:1}100%{visibility:hidden;opacity:0}}
+ @keyframes xwr-v24-rise{0%{opacity:.26;transform:perspective(700px) rotateX(-8deg) translateY(16px) scale(.95)}100%{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){.xwr-ceremony{display:none!important}}
+
+:host{font:14px/1.5 system-ui,sans-serif;color:#fff0d2}
+[hidden]{display:none!important}
+.xwr-newyear-entry{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));left:12px;z-index:40;padding:9px 15px;border:1px solid #ffe4ab;border-radius:24px;background:linear-gradient(135deg,#a8273e,#700e2d);color:#fff1ce;box-shadow:0 6px 24px #320e2440;font-weight:600;min-height:44px}
+.xwr-newyear-intro{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:#3c101f;overflow:hidden;isolation:isolate;color:white}
+.xwr-newyear-intro:not([open]){display:none}
+.xwr-newyear-intro video{width:100%;height:100%;object-fit:contain;display:block;position:absolute;inset:0;background:radial-gradient(ellipse,#672a39,#2b101e)}
+.xwr-intro-glow{position:absolute;inset:0;pointer-events:none;opacity:0;background:var(--xwr-end) center/contain no-repeat,radial-gradient(ellipse,#e8c391,#62182d)}
+.xwr-intro-finish .xwr-intro-glow{opacity:1;transition:opacity .28s ease}
+.xwr-skip{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));padding:10px 16px;border-radius:25px;color:#fff1d2;background:#32101ad9;border:1px solid #ffe0b480;min-height:44px}
+.xwr-letter{width:min(470px,94vw,76dvh);max-height:calc(100dvh - 14px);overflow:auto}
+.xwr-letter button{min-height:40px}
+.xwr-dialog-fallback[open]{position:fixed;inset:0;z-index:1000;display:block;box-shadow:0 0 0 200vmax #220915bb,0 25px 90px #24071080}.xwr-dialog-fallback:not([open]){display:none}
+@media(max-width:600px){.xwr-letter{width:min(96vw,470px);max-height:calc(100dvh - 16px);border-radius:12px}.xwr-cover{padding-top:48px}.xwr-letter .xwr-enter{top:8px}.xwr-address input{font-size:16px}.xwr-newyear-entry{bottom:calc(74px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.xwr-intro-finish .xwr-intro-glow{transition:none}}
+
+/* V27 · lacquer, silk and gold-leaf New Year presentation.
+   Motion is confined to the opening ceremony and the margins of the finished letter. */
+.xwr-cover {
+  background:radial-gradient(ellipse at 50% 8%,#f6a16f48,transparent 40%),
+    radial-gradient(ellipse at 16% 80%,#e66c6520,transparent 42%),
+    repeating-linear-gradient(124deg,#ffd9a709 0 1px,transparent 1px 10px),
+    linear-gradient(145deg,#bd343f 0%,#9b1837 45%,#650d2c 82%,#43091f);
+}
+.xwr-cover::before {inset:9px;border:1px solid #ebc482a0;box-shadow:inset 0 0 0 4px #54122c55,inset 0 0 28px #e7af6723}
+.xwr-cover::after {display:none}
+.xwr-cover>.xwr-year,.xwr-cover>.xwr-envelope,.xwr-cover>.xwr-greeting,.xwr-cover>.xwr-address,.xwr-cover>.xwr-listen,.xwr-cover>.xwr-silent,.xwr-cover>.xwr-loading {position:relative;z-index:2}
+.xwr-festival {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;isolation:isolate}
+.xwr-festival::before,.xwr-festival::after {
+  content:"";position:absolute;width:90%;height:24%;border-radius:50%;left:5%;pointer-events:none;
+  background:repeating-radial-gradient(ellipse at 50% 50%,transparent 0 10px,#e8ac7740 10.5px 11px,transparent 11.5px 18px);
+  opacity:.34;
+}
+.xwr-festival::before{top:-15%;transform:rotate(-6deg)}
+.xwr-festival::after{bottom:-15%;transform:rotate(7deg)}
+.xwr-lantern{position:absolute;top:12%;width:clamp(25px,8vw,38px);height:clamp(36px,11vw,51px);left:7%;
+  border-radius:46% 46% 42% 42%;transform-origin:50% -53px;
+  background:repeating-linear-gradient(90deg,transparent 0 19%,#f6ba686b 20% 23%,transparent 24% 31%),
+    radial-gradient(ellipse at 47% 27%,#ffd29c 0%,#ef875e 19%,#b92d3b 52%,#740d2a 96%);
+  border:1px solid #f6d28a;box-shadow:0 0 14px #ffa35c46,inset 0 0 10px #fdd59550;opacity:.94}
+.xwr-lantern:nth-child(2){left:auto;right:7%;top:17%;transform-origin:50% -76px;scale:.82}
+.xwr-lantern::before{content:"";position:absolute;left:50%;top:0;width:1px;height:63px;transform:translate(-50%,-100%);background:linear-gradient(#f6c7771f,#ffde9e);box-shadow:0 0 3px #e2ad61}
+.xwr-lantern::after{content:"";position:absolute;left:50%;top:100%;width:5px;height:19px;transform:translateX(-50%);background:repeating-linear-gradient(90deg,#754015 0 1px,#f2bb66 1px 2px);clip-path:polygon(0 0,100% 0,86% 100%,60% 85%,40% 100%,15% 88%);border-top:3px solid #fff0a7}
+.xwr-lantern i{position:absolute;inset:4px 28%;border-left:1px solid #ffe6a590;border-right:1px solid #ffe6a590;border-radius:45%;pointer-events:none}
+.xwr-lantern i::before,.xwr-lantern i::after{content:"";position:absolute;left:-5px;right:-5px;height:4px;border-radius:2px;background:linear-gradient(90deg,#ad702c,#f4d492 42%,#ad702c)}
+.xwr-lantern i::before{top:-7px}.xwr-lantern i::after{bottom:-7px}
+.xwr-gilded{inset:13px;border:1px solid #f3cc817a;box-shadow:inset 0 0 0 2px #f3bd6624,0 0 7px #efbb5b24}
+.xwr-gilded span{width:43px;height:43px;color:#f2c97c;border-width:2px;filter:none}
+.xwr-gilded span::before{width:27px;height:27px;border:1px solid #edc47ba0;border-radius:0 0 23px 0;box-shadow:inset 0 0 0 3px #be7a3028}
+.xwr-gilded span::after{top:9px;left:9px;width:8px;height:8px;border:1px solid #fee2a5;background:linear-gradient(145deg,#fff2be,#b67b29);box-shadow:0 0 9px #ffc67965}
+.xwr-cover .xwr-envelope{filter:drop-shadow(0 18px 16px #2c0619b0) drop-shadow(0 0 9px #f5c38133)}
+.xwr-envelope::after{content:"";position:absolute;inset:1%;border-radius:8px;pointer-events:none;
+  background:linear-gradient(118deg,transparent 30%,#fff7df60 48%,transparent 63%);opacity:0}
+.xwr-letter .xwr-listen{background:linear-gradient(112deg,#d7a457 0%,#fff3cb 21%,#f2cf8c 54%,#fde5ab 75%,#d7a354 100%);color:#6c2031;box-shadow:0 8px 20px #35051987,0 0 0 3px #e9c17f28,inset 0 1px 0 #fffcdf}
+.xwr-letter.reading{background:#fff5e3}
+.xwr-art::after{display:none!important}
+.xwr-art::before{box-shadow:inset 0 0 14px #bd8a3320;border:1px solid #cc9f575e}
+.xwr-page-foil{inset:7px;border:1px solid #c89a4e75;box-shadow:inset 0 0 0 2px #f5dcaa24}
+.xwr-page-foil::before,.xwr-page-foil::after{height:1px;left:4%;right:4%;background:linear-gradient(90deg,transparent,#a4783d,#fff4c2,#b98233,transparent)}
+/* Ink remains exactly the supplied vector outline. No saturated neon trail or particles under the pen. */
+.xwr-writing .xwr-nib{display:none!important;filter:none;stroke:none}
+.xwr-writing{color:#a62229}
+.xwr-ceremony .xwr-panel{background:radial-gradient(ellipse at 45% 19%,#eab16c55,transparent 45%),
+  repeating-linear-gradient(135deg,#f1c47d15 0 1px,transparent 1px 13px),
+  linear-gradient(140deg,#ab2839,#7c0f30 72%,#490e26);box-shadow:inset 0 0 0 7px #5e0b2850,inset 0 0 0 8px #f9d28b9c,inset 0 0 25px #18061666}
+.xwr-ceremony .xwr-panel::after{inset:14px;border:1px solid #dfb47698;box-shadow:inset 0 0 0 3px #ffdb9440}
+.xwr-seal-flare{background:radial-gradient(circle at 33% 23%,#f0a982,#c33a42 36%,#79162f 78%,#4b0c25);border:4px double #ebba72}
+.xwr-ceremony-ring{position:absolute;left:50%;top:50%;width:clamp(85px,28vw,142px);aspect-ratio:1;border:1px solid #ffeac3;box-shadow:0 0 0 6px #ffe0a420,0 0 24px #ffca7150,inset 0 0 18px #ffd69750;border-radius:50%;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none}
+.xwr-ceremony-ring::after{content:"";position:absolute;inset:-12px;border:1px dashed #ffe4a9b0;border-radius:50%}
+.xwr-intro-frame{position:absolute;inset:clamp(7px,1.7vw,21px);z-index:3;pointer-events:none;border:1px solid #ffe4b34d;border-radius:8px;overflow:hidden}
+.xwr-intro-frame i{position:absolute;width:24px;height:24px;border-left:1.5px solid #ffe3a9;border-top:1.5px solid #ffe3a9;filter:drop-shadow(0 0 4px #ffca71a0);border-radius:3px 0 0 0}
+.xwr-intro-frame i:nth-child(1){top:0;left:0}.xwr-intro-frame i:nth-child(2){top:0;right:0;transform:rotate(90deg)}.xwr-intro-frame i:nth-child(3){bottom:0;right:0;transform:rotate(180deg)}.xwr-intro-frame i:nth-child(4){bottom:0;left:0;transform:rotate(270deg)}
+.xwr-intro-frame::after{content:"";position:absolute;inset:0;background:linear-gradient(108deg,transparent 32%,#ffe7ae38 48%,transparent 65%);opacity:0;pointer-events:none}
+.xwr-newyear-intro .xwr-skip{z-index:5}
+.xwr-intro-bloom{background:radial-gradient(ellipse at 50% 50%,#fff0cd44,transparent 40%),radial-gradient(ellipse at 50% 48%,#d7987175,transparent 68%),linear-gradient(115deg,#6b294c50,#edb8a321,#66304366)}
+@media(prefers-reduced-motion:no-preference){
+  .xwr-lantern{animation:xwr-v27-lantern 1.35s .12s cubic-bezier(.18,.8,.25,1) both}
+  .xwr-lantern:nth-child(2){animation-delay:.25s}
+  .xwr-envelope::after{animation:xwr-v27-foil-pass .9s .48s ease-out both}
+  .xwr-opening .xwr-ceremony-ring{animation:xwr-v27-ring .83s .05s cubic-bezier(.18,.62,.27,1) both}
+  .xwr-opening .xwr-panel:first-child{animation:xwr-v27-curtain-left 1.06s .10s cubic-bezier(.24,.78,.26,1) both}
+  .xwr-opening .xwr-panel:nth-child(2){animation:xwr-v27-curtain-right 1.06s .10s cubic-bezier(.24,.78,.26,1) both}
+  .xwr-art.xwr-finished .xwr-page-foil{animation:xwr-v27-border 1.75s ease-out both}
+  .xwr-art.xwr-finished .xwr-page-foil::before,.xwr-art.xwr-finished .xwr-page-foil::after{animation:xwr-v27-edge-light 1.2s ease-out both}
+  #xwr-intro.is-handing .xwr-intro-frame::after,.xwr-intro-finish .xwr-intro-frame::after{animation:xwr-v27-foil-pass .6s ease-out both}
+  @keyframes xwr-v27-lantern{0%{opacity:0;transform:translateY(-12px) rotate(-9deg)}55%{opacity:.94;transform:translateY(0) rotate(4deg)}100%{opacity:.94;transform:none}}
+  @keyframes xwr-v27-foil-pass{0%{opacity:0;transform:translateX(-55%)}35%{opacity:.7}100%{opacity:0;transform:translateX(55%)}}
+  @keyframes xwr-v27-ring{0%{opacity:0;transform:translate(-50%,-50%) scale(.74) rotate(-12deg)}27%{opacity:.9}100%{opacity:0;transform:translate(-50%,-50%) scale(2.05) rotate(22deg)}}
+  @keyframes xwr-v27-curtain-left{0%{transform:translateX(0)}28%{transform:translateX(-2%) rotate(-.5deg)}100%{transform:translateX(-109%) rotate(-4deg)}}
+  @keyframes xwr-v27-curtain-right{0%{transform:translateX(0)}28%{transform:translateX(2%) rotate(.5deg)}100%{transform:translateX(109%) rotate(4deg)}}
+  @keyframes xwr-v27-border{0%,100%{box-shadow:inset 0 0 0 2px #f5dcaa24}32%{box-shadow:inset 0 0 0 2px #f7dc9550,0 0 13px #d6a04d9a,inset 0 0 13px #edc5765e}}
+  @keyframes xwr-v27-edge-light{0%,100%{opacity:.75}30%{opacity:1;filter:brightness(1.28)}}
+}
+@media(max-width:370px){.xwr-lantern{left:5%;scale:.8}.xwr-lantern:nth-child(2){right:5%;scale:.69}.xwr-gilded span{width:34px;height:34px}.xwr-gilded span::before{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){.xwr-lantern,.xwr-ceremony-ring,.xwr-intro-frame::after,.xwr-envelope::after{animation:none!important}.xwr-ceremony-ring{display:none}}
+/* V27 refinement: contemporary lacquered stationery, not a festival template.
+   The lanterns become suspended silk ornaments and the glints stay on the metalwork. */
+.xwr-cover{
+  background:radial-gradient(ellipse at 23% 0%,#e68f7b45,transparent 46%),
+     radial-gradient(ellipse at 91% 77%,#ca7c6933,transparent 47%),
+     linear-gradient(125deg,#ad4454 0%,#8f2948 32%,#60203d 68%,#41182e 100%);
+}
+.xwr-cover::before{border-color:#e1c29a73;box-shadow:inset 0 0 0 4px #441a3838,inset 0 0 24px #e2b48c1e}
+.xwr-festival::before,.xwr-festival::after{
+  width:96%;left:2%;height:30%;
+  background:repeating-radial-gradient(ellipse at 50% 50%,transparent 0 12px,#e6c39d2d 12.5px 13px,transparent 13.5px 23px);
+  opacity:.53;
+}
+.xwr-lantern{
+  width:clamp(21px,7vw,32px);height:clamp(40px,13vw,57px);top:13%;left:8%;border-radius:48% 48% 39% 39% / 34% 34% 59% 59%;
+  border:1px solid #e8c6a2b8;
+  background:linear-gradient(90deg,#82475870,transparent 19%,#fae4ce62 43%,#f7c9b852 65%,#a4597270 86%,#48273d80),
+    linear-gradient(150deg,#d09693,#a84d66 47%,#61273c 100%);
+  box-shadow:inset 2px 0 5px #ffdfbb39,inset -3px 0 6px #4c253d50,0 7px 12px #3a162e4d;
+  opacity:.86;
+}
+.xwr-lantern:nth-child(2){right:8%;top:18%}
+.xwr-lantern i{border-color:#e8cbae85;inset:3px 22%;border-radius:45%}
+.xwr-lantern i::before,.xwr-lantern i::after{height:3px;border-radius:1px;background:linear-gradient(90deg,#9a7152,#e4c5a4 50%,#a88061)}
+.xwr-lantern i::before{top:-6px}.xwr-lantern i::after{bottom:-6px}
+.xwr-lantern::after{height:17px;width:3px;background:linear-gradient(90deg,#9b7558,#e6c7a6);border-top:2px solid #e1c19e}
+.xwr-gilded{border-color:#dfc1976c;box-shadow:inset 0 0 0 2px #f1ca9a1c}
+.xwr-gilded span{width:37px;height:37px;border-width:1px;color:#e7caa5;filter:none}
+.xwr-gilded span::before{width:24px;height:24px;border:1px solid #e6c49d85;border-radius:0 0 20px 0;box-shadow:none}
+.xwr-gilded span::after{width:5px;height:5px;background:#eacba4;border:0;box-shadow:none}
+.xwr-letter .xwr-listen{background:linear-gradient(107deg,#d0aa83,#fff0d5 26%,#efd5b6 57%,#e7c29c);color:#63283e;border-color:#f9e6d1;box-shadow:0 6px 16px #35142760,0 0 0 2px #dfbc9f28,inset 0 1px 0 #fff6e4}
+.xwr-letter .xwr-enter{color:#fae8cf;text-shadow:none}
+.xwr-letter.reading .xwr-enter{color:#7b4350}
+.xwr-ceremony .xwr-panel{
+  background:radial-gradient(ellipse at 38% 12%,#f4bf9b4b,transparent 50%),
+    linear-gradient(128deg,#a9475d,#79354c 48%,#4e2038 95%);
+  box-shadow:inset 0 0 0 8px #47233948,inset 0 0 0 9px #e4c19b98,inset 0 0 30px #28142450;
+}
+.xwr-ceremony .xwr-panel::after{border-color:#e2c3a18c;box-shadow:inset 0 0 0 2px #e2c3a122}
+.xwr-seal-flare{background:radial-gradient(circle at 31% 21%,#d9a39a,#ad5b68 30%,#783c52 65%,#482337);border:3px double #dec29e;box-shadow:0 0 0 3px #a66c7633,0 4px 14px #47233c55}
+.xwr-ceremony-ring{border-color:#f4d9bc;box-shadow:0 0 0 5px #f2d5b31b,0 0 16px #f1d1a94c,inset 0 0 12px #f2d5b22b}
+.xwr-ceremony-ring::after{inset:-10px;border:1px solid #e6c8a579}
+.xwr-intro-frame{border-color:#ead2bb40;border-radius:3px}
+.xwr-intro-frame i{width:27px;height:27px;border-width:1px;border-color:#f1d6b0b0;filter:none}
+.xwr-intro-frame::after{background:linear-gradient(109deg,transparent 37%,#f9e0bd27 50%,transparent 62%)}
+.xwr-intro-bloom{background:radial-gradient(ellipse at 50% 50%,#fff0d430,transparent 42%),radial-gradient(ellipse at 50% 48%,#d49e8b55,transparent 70%),linear-gradient(115deg,#6b294c38,#edb8a312,#66304345)}
+.xwr-page-foil{border-color:#b88e5f66;box-shadow:inset 0 0 0 2px #dfc29a20}
+.xwr-page-foil span{background:linear-gradient(145deg,#ead4ac,#be9a69);opacity:.55;box-shadow:none}
+.xwr-page-foil::before,.xwr-page-foil::after{background:linear-gradient(90deg,transparent,#ab8762,#f8e1b8,#b28a62,transparent)}
+@media(prefers-reduced-motion:no-preference){
+  .xwr-opening .xwr-ceremony-ring{animation-name:xwr-v27-silk-ring}
+  @keyframes xwr-v27-silk-ring{0%{opacity:0;transform:translate(-50%,-50%) scale(.84)}33%{opacity:.75}100%{opacity:0;transform:translate(-50%,-50%) scale(1.83)}}
+}
+
+/* V28: fine brushed-gold nib, silk-edge light, compositor-only handoff. */
+.xwr-writing .xwr-nib{display:inline!important;pointer-events:none;filter:none!important;stroke:none;fill:none}
+.xwr-writing .xwr-nib-amber{stroke:#b58242;stroke-width:2.55;stroke-opacity:.70;vector-effect:non-scaling-stroke;fill:none}
+.xwr-writing .xwr-nib-silk{stroke:#ffdf9d;stroke-width:1.15;stroke-opacity:.96;vector-effect:non-scaling-stroke;fill:none}
+.xwr-letter[open]{isolation:isolate}
+.xwr-letter::backdrop,body.xwr-intro-ready .xwr-letter::backdrop{backdrop-filter:none;background:radial-gradient(ellipse at 50% 36%,#b97a6540,transparent 65%),rgba(35,12,31,.66)}
+.xwr-letter,.xwr-cover,.xwr-paper{contain:paint}
+.xwr-letter.reading{contain:paint}
+.xwr-cover .xwr-envelope{filter:drop-shadow(0 12px 10px #2c061985)}
+.xwr-foil-sheen{position:absolute;inset:5px;pointer-events:none;z-index:3;border-radius:9px;
+  background:linear-gradient(108deg,transparent 27%,#e0bb7c26 40%,#fff1c955 48%,#e0bb7c26 56%,transparent 69%);
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,2% 2%,2% 98%,98% 98%,98% 2%,2% 2%);opacity:0}
+.xwr-letter .xwr-paper .xwr-foil-sheen{inset:4px;z-index:2}
+.xwr-cover .xwr-gilded{border-color:#e1bc857e;box-shadow:inset 0 0 0 1px #eed0a931}
+.xwr-page-foil{border-color:#c79d697c;box-shadow:inset 0 0 0 1px #e9c88e40}
+.xwr-envelope::after{background:linear-gradient(118deg,transparent 34%,#fff7df4d 48%,transparent 62%)}
+.xwr-ceremony-ring{box-shadow:0 0 0 4px #f4d5af20,0 0 12px #f1d1a933}
+.xwr-seal-flare{box-shadow:0 0 0 3px #b98c7b44,0 7px 13px #47233c55}
+#xwr-intro{transition:opacity .42s cubic-bezier(.21,.7,.25,1)}
+#xwr-intro-video{transition:transform .46s cubic-bezier(.2,.75,.25,1),opacity .38s ease;will-change:transform,opacity}
+#xwr-intro.is-handing #xwr-intro-video{filter:none;transform:scale(1.018);opacity:.82}
+#xwr-intro.is-handing .xwr-intro-bloom{animation:xwr-v28-handoff .52s ease-out both}
+#xwr-intro-end-bg{transition:opacity .4s ease-out}
+.xwr-intro-ambient{filter:blur(18px) saturate(.9)}
+.xwr-intro-finish .xwr-intro-glow{transition:opacity .24s ease;opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  body.xwr-intro-ready .xwr-letter[open],.xwr-letter[open]{animation:xwr-v28-card-arrive .48s cubic-bezier(.22,.78,.23,1) both}
+  .xwr-cover .xwr-foil-sheen{animation:xwr-v28-foil .95s .16s ease-out both}
+  .xwr-letter.reading .xwr-paper{animation:xwr-v28-paper .77s .02s cubic-bezier(.18,.78,.26,1) both}
+  .xwr-letter.xwr-opening .xwr-ceremony{animation:xwr-v28-release 1.05s ease-out both}
+  .xwr-opening .xwr-panel:first-child{animation-duration:.91s;animation-delay:.06s}
+  .xwr-opening .xwr-panel:nth-child(2){animation-duration:.91s;animation-delay:.06s}
+  .xwr-art.xwr-finished .xwr-foil-sheen{animation:xwr-v28-foil 1.45s ease-out both}
+  @keyframes xwr-v28-card-arrive{from{opacity:0;transform:translateY(11px) scale(.974)}to{opacity:1;transform:none}}
+  @keyframes xwr-v28-paper{from{opacity:.7;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+  @keyframes xwr-v28-release{0%,81%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+  @keyframes xwr-v28-foil{0%,100%{opacity:0}35%{opacity:.85}67%{opacity:.45}}
+  @keyframes xwr-v28-handoff{0%{opacity:0}35%{opacity:.54}100%{opacity:0}}
+}
+@media(max-width:600px){
+  .xwr-intro-ambient{filter:blur(15px) saturate(.9)}
+  .xwr-writing .xwr-nib-amber{stroke-width:2.25}
+  .xwr-writing .xwr-nib-silk{stroke-width:.95}
+  .xwr-letter .xwr-listen,.xwr-letter .xwr-save{box-shadow:0 5px 12px #35142755,inset 0 1px 0 #fff6e4}
+}
+@media(prefers-reduced-motion:reduce){.xwr-writing .xwr-nib,.xwr-foil-sheen{display:none!important}#xwr-intro-video{will-change:auto}#xwr-intro.is-handing .xwr-intro-bloom{animation:none}}
+
+/* V29 · original gold trail, clear full-window stage, frame-matched crossfade. */
+.xwr-writing .xwr-nib{display:inline!important;filter:none!important;pointer-events:none;fill:none}
+.xwr-writing .xwr-nib-gold{stroke:#ffc531;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none;filter:drop-shadow(0 0 2px #ffb114) drop-shadow(0 0 4px #ffbd4688)}
+.xwr-preparing:not([open]){display:block!important;position:fixed!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;inset:0!important;margin:auto!important;animation:none!important;z-index:-1!important}
+.xwr-preparing *{animation:none!important;transition:none!important}
+.xwr-intro-ambient{inset:0;filter:none;opacity:.8;transform:none;background-size:cover;background-position:center}
+#xwr-intro,#xwr-intro-video,.xwr-newyear-intro video{background-color:#341f34}
+#xwr-intro-video,.xwr-newyear-intro video{object-fit:contain;object-position:center;image-rendering:auto;filter:none!important;transform:none!important}
+#xwr-intro-video{background:transparent}
+.xwr-newyear-intro video{background:radial-gradient(ellipse,#966776,#341a2d)}
+/* Widescreen fills the actual browser window. Unusually tall/wide and portrait displays preserve all original content. */
+@media(min-width:680px) and (orientation:landscape) and (min-aspect-ratio: 7/5) and (max-aspect-ratio: 20/9){
+  #xwr-intro-video,.xwr-newyear-intro video{object-fit:cover;object-position:50% 50%}
+  .xwr-intro-ambient{display:none}
+  #xwr-intro-end-bg{background-size:cover}
+}
+@media(orientation:portrait){
+  .xwr-intro-ambient{background-size:cover;opacity:.42}
+  #xwr-intro-video{object-fit:contain}
+  .xwr-newyear-intro video{object-fit:contain}
+}
+#xwr-intro.is-handing #xwr-intro-video{opacity:1;filter:none;transform:none}
+#xwr-intro{transition:opacity .32s ease}
+#xwr-intro.is-leaving{opacity:0}
+#xwr-intro-end-bg{transition:none}
+.xwr-intro-bloom{background:radial-gradient(ellipse at 50% 50%,#fff0dc24,transparent 58%),linear-gradient(110deg,transparent 30%,#ffe1b32e 48%,transparent 64%)}
+.xwr-newyear-intro .xwr-intro-glow{background:var(--xwr-end) center/cover no-repeat;transition:opacity .12s linear}
+.xwr-letter::backdrop{background:linear-gradient(125deg,#2b112951,#401a3457),var(--xwr-handoff-image,none) center/cover no-repeat,rgba(35,12,31,.66);backdrop-filter:none}
+#xwr-intro-play,.xwr-newyear-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;
+  padding:15px 25px;min-height:48px;background:linear-gradient(135deg,#7d425cfa,#4a243def);border:1px solid #ead0ad;color:#fff2d9;border-radius:32px;font:600 15px/1.4 system-ui,sans-serif;box-shadow:0 6px 22px #2f152f60}
+.xwr-newyear-play[hidden],#xwr-intro-play[hidden]{display:none!important}
+.xwr-newyear-intro .xwr-skip{top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right))}
+.xwr-newyear-sound{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(116px + env(safe-area-inset-right));z-index:5;padding:10px 14px;min-height:44px;border-radius:24px;border:1px solid #ffe1b876;background:#412137b8;color:#fff1d6;font:13px system-ui}
+.xwr-intro-frame{border-color:#f7d9a370;box-shadow:inset 0 0 0 1px #f6dbb51a}
+.xwr-intro-frame i{width:38px;height:38px;border-color:#e9cc9d}
+.xwr-cover{background:radial-gradient(ellipse at 45% -7%,#ffe0b14d,transparent 38%),radial-gradient(ellipse at 91% 76%,#cc7a6940,transparent 49%),linear-gradient(130deg,#ba4a56,#9d304b 39%,#6c2140 72%,#491a32)}
+.xwr-cover .xwr-gilded,.xwr-page-foil{border-color:#e6bd819c;box-shadow:inset 0 0 0 1px #f1ca9947}
+.xwr-foil-sheen{background:linear-gradient(108deg,transparent 14%,#b7833920 30%,#e5b97c42 40%,#fff3d1b3 49%,#efd29a76 55%,transparent 77%)}
+.xwr-seal-flare{background:radial-gradient(circle at 30% 19%,#ecb6a2,#b75e67 32%,#803d50 66%,#522337);border-color:#edce9e}
+.xwr-ceremony-ring{border-color:#fff0ce;box-shadow:0 0 0 5px #f2d5b329,0 0 20px #f1d1a95b}
+@media(prefers-reduced-motion:no-preference){
+  .xwr-letter[open],body.xwr-intro-ready .xwr-letter[open]{animation:xwr-v29-arrive .46s cubic-bezier(.18,.78,.22,1) both}
+  .xwr-cover .xwr-foil-sheen{animation:xwr-v29-fine-sheen 1.1s .10s ease-out both}
+  .xwr-art.xwr-finished .xwr-foil-sheen{animation:xwr-v29-fine-sheen 1.5s ease-out both}
+  .xwr-opening .xwr-ceremony-ring{animation:xwr-v29-halo .80s .03s cubic-bezier(.18,.62,.26,1) both}
+  #xwr-intro.is-handing .xwr-intro-bloom{animation:xwr-v29-bloom .44s ease-out both}
+  @keyframes xwr-v29-arrive{0%{opacity:0;transform:translateY(8px) scale(.984)}48%{opacity:.96}100%{opacity:1;transform:none}}
+  @keyframes xwr-v29-fine-sheen{0%,100%{opacity:0}36%{opacity:.95}64%{opacity:.52}}
+  @keyframes xwr-v29-halo{0%{opacity:0;transform:translate(-50%,-50%) scale(.78)}30%{opacity:.86}100%{opacity:0;transform:translate(-50%,-50%) scale(1.93)}}
+  @keyframes xwr-v29-bloom{0%,100%{opacity:0}40%{opacity:.6}}
+}
+@media(max-width:600px){.xwr-intro-frame i{width:26px;height:26px}.xwr-newyear-sound{right:calc(110px + env(safe-area-inset-right))}}
+@media(prefers-reduced-motion:reduce){.xwr-writing .xwr-nib{display:none!important}.xwr-intro-bloom,.xwr-foil-sheen{display:none!important}#xwr-intro,.xwr-newyear-intro video{transition:none}}
+
+/* V31 · deliberate New Year invitation, not a browser playback prompt. */
+#xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+  position:absolute;z-index:6;left:50%;top:auto;bottom:clamp(31px,12vh,125px);
+  transform:translateX(-50%);max-width:calc(100vw - 44px);min-width:min(292px,calc(100vw - 44px));min-height:62px;
+  margin:0;padding:15px 26px 15px 26px;display:flex;gap:13px;align-items:center;justify-content:center;
+  border:1px solid #f6d9ae;border-radius:10px;isolation:isolate;overflow:hidden;
+  background:linear-gradient(138deg,#4d2943f5 0%,#7e4158f7 48%,#522b42f5 100%);
+  color:#fff1d7;box-shadow:0 0 0 3px #f1cba23a,0 8px 30px #2714217a,inset 0 1px 0 #fff0c77f;
+  font:600 clamp(17px,3.8vw,23px)/1.4 "Songti SC","STSong","Noto Serif CJK SC","Microsoft YaHei",serif;
+  letter-spacing:.055em;white-space:normal;cursor:pointer;text-shadow:0 1px 2px #422433a0;
+  transition:opacity .24s ease,transform .24s ease,box-shadow .24s ease;
+}
+#xwr-intro-play.xwr-invitation[hidden],.xwr-newyear-play.xwr-invitation[hidden]{display:none!important}
+.xwr-invitation::before{content:"";position:absolute;inset:4px;border:1px solid #e6c7a060;border-radius:6px;pointer-events:none}
+.xwr-invitation::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 28%,#ffdfad12 43%,#ffe9c652 50%,transparent 68%);opacity:0;pointer-events:none}
+.xwr-invitation-mark{width:12px;height:12px;flex:0 0 12px;background:linear-gradient(145deg,#fff9da,#d8a764);transform:rotate(45deg);border-radius:0 50% 0 50%;box-shadow:0 0 8px #fbe3b78f}
+.xwr-invitation span:not(.xwr-invitation-mark){position:relative;z-index:1;white-space:nowrap}
+#xwr-intro-play.xwr-invitation:disabled{opacity:.60;cursor:wait}
+#xwr-intro-play.xwr-invitation:focus-visible,.xwr-newyear-play.xwr-invitation:focus-visible,.xwr-newyear-entry:focus-visible{outline:2px solid #fff0d5;outline-offset:5px}
+#xwr-intro-play.xwr-invitation.xwr-entry-exit,.xwr-newyear-play.xwr-invitation.xwr-entry-exit{opacity:0;transform:translateX(-50%) translateY(7px);pointer-events:none}
+.xwr-newyear-entry{background:linear-gradient(135deg,#87405c,#50293f);border:1px solid #e7c49b;color:#fff0d7;box-shadow:0 5px 18px #43233b55;padding:9px 16px;border-radius:9px;letter-spacing:.035em;font-family:"Songti SC","STSong","Microsoft YaHei",serif}
+@media(min-width:680px) and (orientation:landscape) and (min-aspect-ratio:7/5) and (max-aspect-ratio:20/9){
+  #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{left:28%;top:73%;bottom:auto;min-width:clamp(290px,25vw,420px);min-height:65px;transform:translate(-50%,-50%)}
+  #xwr-intro-play.xwr-invitation.xwr-entry-exit,.xwr-newyear-play.xwr-invitation.xwr-entry-exit{transform:translate(-50%,-40%)}
+}
+@media(hover:hover) and (pointer:fine){
+  #xwr-intro-play.xwr-invitation:hover:not(:disabled),.xwr-newyear-play.xwr-invitation:hover{box-shadow:0 0 0 3px #f2d3a65c,0 10px 36px #2e132560,0 0 22px #f4c69038}
+  .xwr-invitation:hover::after{opacity:1}
+}
+@media(prefers-reduced-motion:no-preference){
+ .xwr-invitation::after{animation:xwr-v31-welcome 1s .3s ease-out both}
+ @keyframes xwr-v31-welcome{0%{opacity:0;transform:translateX(-60%)}36%{opacity:.85}100%{opacity:0;transform:translateX(60%)}}
+}
+@media(max-width:360px){#xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{min-width:0;width:calc(100vw - 32px);font-size:16px;padding:14px 13px;gap:8px}}
+@media(max-height:480px) and (orientation:landscape){#xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{min-height:45px;font-size:16px;padding:10px 16px}}
+@media(prefers-reduced-motion:reduce){#xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{transition:none}.xwr-invitation::after{animation:none}}
+
+/* V32 · pixel-exact 16:9 containment; never crop the original opening. */
+#xwr-intro,.xwr-newyear-intro{
+  --xwr-fit-w:min(100vw,177.777778vh);
+  --xwr-fit-h:min(100vh,56.25vw);
+  background:radial-gradient(ellipse at 25% 40%,#744957 0%,#452c42 54%,#2c2032 100%);
+}
+@supports(height:100dvh){
+  #xwr-intro,.xwr-newyear-intro{--xwr-fit-w:min(100vw,177.777778dvh);--xwr-fit-h:min(100dvh,56.25vw)}
+}
+#xwr-intro-video,.xwr-newyear-intro video{
+  width:100%;height:100%;max-width:100%;max-height:100%;
+  object-fit:contain!important;object-position:center center!important;
+  transform:none!important;filter:none!important;background:transparent!important;
+}
+#xwr-intro.is-handing #xwr-intro-video{transform:none!important;opacity:1;filter:none!important}
+#xwr-intro .xwr-intro-ambient{
+  display:block!important;inset:0;transform:none;filter:none;opacity:1;background-image:none!important;
+  background:radial-gradient(ellipse at 23% 45%,#79505d 0%,#4b3046 56%,#2d2032 100%);
+}
+#xwr-intro::before{background:none}
+#xwr-intro-end-bg{background-size:contain!important;background-repeat:no-repeat;background-position:center;background-color:#4b3046}
+.xwr-newyear-intro .xwr-intro-glow{background-size:contain!important;background-position:center;background-repeat:no-repeat;background-color:#4b3046}
+.xwr-letter::backdrop{
+  background:linear-gradient(125deg,#2b112951,#401a3457),var(--xwr-handoff-image,none) center/contain no-repeat,#4b3046;
+}
+#xwr-intro .xwr-intro-frame,.xwr-newyear-intro .xwr-intro-frame{
+  left:max(2px,calc((100% - var(--xwr-fit-w)) / 2));
+  right:max(2px,calc((100% - var(--xwr-fit-w)) / 2));
+  top:max(2px,calc((100% - var(--xwr-fit-h)) / 2));
+  bottom:max(2px,calc((100% - var(--xwr-fit-h)) / 2));
+  border-radius:2px;border-color:#f7d9a34f;box-shadow:none;
+}
+@media(min-width:680px) and (orientation:landscape){
+  #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+    left:calc((100% - var(--xwr-fit-w)) / 2 + var(--xwr-fit-w) * .28);
+    top:calc((100% - var(--xwr-fit-h)) / 2 + var(--xwr-fit-h) * .73);
+    bottom:auto;transform:translate(-50%,-50%);
+    min-width:min(clamp(245px,25vw,420px),calc(var(--xwr-fit-w) * .49));
+    max-width:calc(var(--xwr-fit-w) * .52);
+  }
+  #xwr-intro-play.xwr-invitation.xwr-entry-exit,.xwr-newyear-play.xwr-invitation.xwr-entry-exit{transform:translate(-50%,-40%)}
+}
+@media(orientation:portrait){
+  #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+    left:50%;top:auto;bottom:max(calc(9dvh + env(safe-area-inset-bottom)),28px);transform:translateX(-50%);
+  }
+}
+@media(max-height:365px) and (orientation:landscape){
+  #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+    min-height:38px;min-width:0;max-width:calc(var(--xwr-fit-w) * .54);font-size:clamp(12px,3.8vh,16px);gap:6px;padding:8px 11px;
+  }
+  .xwr-invitation-mark{width:8px;height:8px;flex-basis:8px}
+}
+
+/* V33 · handwritten champagne invitation, full-frame video and quiet rose-gold matte. */
+#xwr-intro.xwr-arrival,.xwr-newyear-intro.xwr-arrival{
+  background:radial-gradient(ellipse at 12% 10%,#98736b66,transparent 39%),radial-gradient(ellipse at 92% 90%,#a3697270,transparent 47%),linear-gradient(145deg,#482d42,#241727 54%,#513044);
+}
+#xwr-intro.xwr-arrival .xwr-intro-ambient{
+  background:radial-gradient(ellipse at 12% 10%,#98736b66,transparent 39%),radial-gradient(ellipse at 92% 90%,#a3697270,transparent 47%),linear-gradient(145deg,#482d42,#241727 54%,#513044);
+}
+#xwr-intro.xwr-arrival .xwr-intro-frame,.xwr-newyear-intro.xwr-arrival .xwr-intro-frame{
+ border:1px solid #ecc18b99;box-shadow:0 0 40px #eeb27b20,0 15px 45px #170d2290,inset 0 0 0 1px #ffe8bd28;
+ transition:box-shadow .3s,border-color .3s;
+}
+.xwr-arrival .xwr-intro-frame::before{content:"";position:absolute;inset:5px;pointer-events:none;border:1px solid #f4d6af38;border-radius:1px}
+.xwr-arrival .xwr-intro-frame i{border-color:#ffdfb8;opacity:.88;filter:drop-shadow(0 0 6px #e0a87565)}
+#xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+  width:min(355px,calc(100vw - 42px));min-width:0;min-height:67px;
+  gap:12px;padding:11px 22px;border-radius:15px;
+  border:1px solid #f4d5a2;
+  background:linear-gradient(140deg,#5b304bee 0%,#a56473f5 45%,#69364feF 100%);
+  color:#fff4d8;text-shadow:none;box-shadow:0 0 0 3px #f1cba246,0 10px 27px #280f2c78,inset 0 1px 1px #fff1d5a0;
+}
+.xwr-invitation::before{inset:4px;border:1px solid #ffe8bc63;border-radius:11px}
+.xwr-invitation-mark{width:10px;height:10px;flex-basis:10px;transform:rotate(45deg);background:linear-gradient(145deg,#fff7df,#d3a35d);border-radius:0 45% 0 45%;box-shadow:0 0 10px #ffe2a790}
+.xwr-invitation .xwr-invite-ink{flex:1;min-width:0;display:block}
+.xwr-invite-writing{display:block;width:100%;height:auto;max-height:40px;overflow:visible;filter:drop-shadow(0 1px 0 #49213690)}
+.xwr-newyear-entry{display:inline-flex;justify-content:center;align-items:center;width:min(222px,85vw);min-height:44px;padding:8px 16px;border-radius:12px;background:linear-gradient(135deg,#8e4863,#512941);border-color:#eac8a1}
+.xwr-newyear-entry[hidden]{display:none!important}
+.xwr-newyear-entry .xwr-invite-writing{max-height:26px}
+#xwr-intro.xwr-arrival .xwr-intro-controls button,.xwr-newyear-intro.xwr-arrival .xwr-newyear-sound,.xwr-newyear-intro.xwr-arrival .xwr-skip{border-color:#e8c49a82;background:#43263ce6;color:#ffecd3;box-shadow:0 3px 12px #1f142b35}
+@media(min-width:680px) and (orientation:landscape){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{width:min(364px,calc(var(--xwr-fit-w) * .43));max-width:calc(var(--xwr-fit-w) * .49);min-width:0}
+}
+@media(orientation:portrait){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{min-height:65px;width:min(350px,calc(100vw - 40px));max-width:calc(100vw - 40px)}
+ #xwr-intro.xwr-arrival .xwr-intro-frame,.xwr-newyear-intro.xwr-arrival .xwr-intro-frame{box-shadow:0 0 0 5px #f3c7991c,0 13px 36px #1e0e2490}
+ /* A subtle pair of decorative rules in the portrait letterbox, not over the film. */
+ #xwr-intro.xwr-arrival::after,.xwr-newyear-intro.xwr-arrival::after{content:"";position:absolute;inset:calc(13px + env(safe-area-inset-top)) 12px calc(13px + env(safe-area-inset-bottom));border:1px solid #e9c49735;border-radius:17px;pointer-events:none;z-index:1}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{min-height:42px;padding:7px 13px;gap:8px}
+ .xwr-invite-writing{max-height:28px}
+}
+@media(prefers-reduced-motion:reduce){.xwr-arrival .xwr-intro-frame{transition:none!important}}
+/* Portrait composition reads as one invitation: film, then the action a short distance below. */
+@media(orientation:portrait) and (max-aspect-ratio:3/4){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+   top:calc(50% + var(--xwr-fit-h) / 2 + clamp(24px,4.6dvh,47px));bottom:auto;
+ }
+}
+#xwr-intro.xwr-arrival .xwr-intro-tools button{border-color:#e8c49a82;background:#43263ce6;color:#ffecd3;box-shadow:0 3px 12px #1f142b35}
+@media(prefers-reduced-motion:no-preference){
+ .xwr-arrival .xwr-intro-frame::before{animation:xwr-v33-edge 1.35s ease-out both}
+ @keyframes xwr-v33-edge{0%{opacity:.15}48%{opacity:1;border-color:#ffe2b985}100%{opacity:.8}}
+}
+
+/* V34 · full-viewport cinematic stage, uncompromised 16:9 film.
+   The separate matte is a static, soft extension of the supplied opening image. */
+#xwr-intro,.xwr-newyear-intro{
+  width:100%;height:100%;max-width:none;max-height:none;
+  background:#35233b;overflow:hidden;isolation:isolate;
+}
+@supports(height:100dvh){#xwr-intro,.xwr-newyear-intro{height:100dvh}}
+.xwr-stage-backdrop{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+ background:radial-gradient(ellipse at 20% 20%,#986f79,#40263f 65%,#26182a)}
+.xwr-stage-backdrop::before{content:"";position:absolute;inset:-60px;background:var(--xwr-poster) center/cover no-repeat;
+ filter:blur(42px) saturate(1.12);opacity:.82;transform:scale(1.05)}
+.xwr-stage-backdrop::after{content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse at 50% 47%,transparent 20%,#2e173f46 77%,#23132b9e),linear-gradient(125deg,#d1a17b22,#43213b2e 52%,#e6b68520)}
+#xwr-intro .xwr-intro-ambient{display:none!important}
+#xwr-intro-video,.xwr-newyear-intro video{z-index:1;object-fit:contain!important;object-position:50% 50%!important;filter:none!important;transform:none!important;background:transparent!important}
+.xwr-newyear-intro .xwr-intro-glow{z-index:2}
+/* Full-window gilt edge is distinct from the film frame, and never crops the film. */
+.xwr-stage-decoration{position:absolute;inset:8px;z-index:3;pointer-events:none;border:1px solid transparent;
+ border-image:linear-gradient(128deg,#f9d59f70,transparent 28%,#ffe6b956 50%,transparent 72%,#e5b5848a) 1;
+ opacity:0;transition:opacity .38s ease}
+.xwr-arrival .xwr-stage-decoration{opacity:1}
+.xwr-stage-decoration::before,.xwr-stage-decoration::after{
+ content:"";position:absolute;width:84px;height:84px;pointer-events:none;border:1px solid #ffe0a873;
+ border-radius:0 0 100% 0;top:0;left:0;border-top:0;border-left:0;
+ background:radial-gradient(circle at 0 0,#ffd8ae27,transparent 68%);filter:drop-shadow(0 0 5px #ffcf8750);
+}
+.xwr-stage-decoration::after{top:auto;left:auto;right:0;bottom:0;transform:rotate(180deg)}
+#xwr-intro.xwr-arrival .xwr-intro-frame,.xwr-newyear-intro.xwr-arrival .xwr-intro-frame{
+ border-color:#ffe0ab9c;box-shadow:0 0 0 1px #f3d1aa21,0 0 22px #ffc99431,0 16px 55px #27142845
+}
+.xwr-arrival .xwr-intro-frame i{width:31px;height:31px;border-width:1.5px;filter:drop-shadow(0 0 5px #f5c278a0)}
+.xwr-arrival .xwr-intro-frame::before{inset:5px;border-color:#e8c9a343;opacity:.94}
+#xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+ width:min(405px,calc(100vw - 40px));min-height:73px;gap:13px;padding:12px 24px;
+ border:1px solid #ffe0a6;border-radius:14px;
+ background:linear-gradient(136deg,#69394fF8 0%,#985e70F6 46%,#67415aF8 100%);
+ color:#fff6df;box-shadow:0 0 0 3px #eac69c57,0 0 0 5px #55304a50,inset 0 1px 1px #fff0d3a0,0 9px 32px #351c3c80,0 0 22px #ffe0ae38;
+}
+.xwr-invitation::before{inset:4px;border:1px solid #ffdfaa9b;border-radius:10px}
+.xwr-invitation .xwr-invitation-mark{
+ width:15px;height:15px;flex-basis:15px;transform:none;border-radius:0;
+ clip-path:polygon(50% 0,61% 37%,100% 50%,61% 63%,50% 100%,39% 63%,0 50%,39% 37%);
+ background:linear-gradient(135deg,#fff9da,#efbe70);filter:drop-shadow(0 0 5px #ffe3ae)
+}
+.xwr-invite-writing{max-height:42px;filter:drop-shadow(0 1px 1px #47233a65)}
+.xwr-newyear-entry .xwr-invite-writing{max-height:25px}
+#xwr-intro.xwr-arrival .xwr-intro-tools button,.xwr-newyear-intro.xwr-arrival .xwr-newyear-sound,.xwr-newyear-intro.xwr-arrival .xwr-skip{
+ background:linear-gradient(135deg,#57334cdd,#311f39e8);border:1px solid #ffe0ad72;box-shadow:0 2px 12px #2513284f;
+ color:#fff0d5;
+}
+@media(min-width:680px) and (orientation:landscape){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{width:min(414px,calc(var(--xwr-fit-w) * .42));max-width:calc(var(--xwr-fit-w) * .49)}
+}
+@media(orientation:portrait){
+ .xwr-stage-decoration{inset:calc(9px + env(safe-area-inset-top)) 9px calc(9px + env(safe-area-inset-bottom));}
+ #xwr-intro.xwr-arrival::after,.xwr-newyear-intro.xwr-arrival::after{content:none}
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+  width:min(390px,calc(100vw - 38px));max-width:calc(100vw - 38px);min-height:68px;gap:10px;padding:12px 17px;
+ }
+ #xwr-intro.xwr-arrival .xwr-intro-frame,.xwr-newyear-intro.xwr-arrival .xwr-intro-frame{box-shadow:0 0 0 4px #f2c38e38,0 0 25px #f0b77935,0 10px 48px #26182c78}
+}
+/* On exceptionally tall phones the enclosing composition sits together;
+   on short phones the control stays below and does not cover the original frames. */
+@media(orientation:portrait) and (max-aspect-ratio:3/4){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+  top:calc(50% + var(--xwr-fit-h) / 2 + clamp(26px,4.3dvh,48px));bottom:auto;
+ }
+}
+@media(orientation:portrait) and (min-aspect-ratio:3/4){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+  top:auto;bottom:max(14px,calc((100dvh - var(--xwr-fit-h))/2 - 70px));min-height:56px
+ }
+}
+@media(max-height:480px) and (orientation:landscape){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{min-height:43px;padding:7px 12px;gap:8px;letter-spacing:0}
+ .xwr-invite-writing{max-height:27px}
+ .xwr-stage-decoration::before,.xwr-stage-decoration::after{width:39px;height:39px}
+}
+@media(min-aspect-ratio:176/100) and (max-aspect-ratio:180/100){.xwr-stage-backdrop{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .xwr-arrival .xwr-stage-decoration::before,.xwr-arrival .xwr-stage-decoration::after{animation:xwr-v34-glint 1.2s ease-out both}
+ .xwr-arrival .xwr-invitation::after{animation:xwr-v34-foil 1.25s .15s ease-out both}
+ @keyframes xwr-v34-glint{0%{opacity:0}40%{opacity:1;filter:drop-shadow(0 0 12px #ffd798ba)}100%{opacity:.9}}
+ @keyframes xwr-v34-foil{0%{opacity:0;transform:translateX(-100%)}37%{opacity:1}85%,100%{opacity:0;transform:translateX(100%)}}
+}
+@media(prefers-reduced-motion:reduce){.xwr-stage-decoration{transition:none}.xwr-arrival .xwr-invitation::after{animation:none}}
+
+/* V35 — invitation ceremony: finished original frame, flowing champagne foil and silk.
+   Only the waiting layer is decorated; full, sharp video remains on its own contain plane. */
+.xwr-welcome-poster{position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:var(--xwr-poster) center/contain no-repeat;
+ opacity:0;transition:opacity .32s ease-out}
+.xwr-arrival .xwr-welcome-poster{opacity:1}
+.xwr-ceremonial-stage{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .36s ease}
+.xwr-arrival .xwr-ceremonial-stage{opacity:1}
+.xwr-ceremonial-stage .xwr-corner{position:absolute;width:clamp(63px,9.5vw,158px);height:clamp(63px,9.5vw,158px);color:#ffdfaa;filter:drop-shadow(0 0 6px #f6c88c95)}
+.xwr-ceremonial-stage .xwr-corner:nth-child(1){top:8px;left:8px}
+.xwr-ceremonial-stage .xwr-corner:nth-child(2){top:8px;right:8px;transform:rotate(90deg)}
+.xwr-ceremonial-stage .xwr-corner:nth-child(3){bottom:8px;right:8px;transform:rotate(180deg)}
+.xwr-ceremonial-stage .xwr-corner:nth-child(4){bottom:8px;left:8px;transform:rotate(270deg)}
+.xwr-ceremonial-stage::before{content:"";position:absolute;inset:10px;
+ border:1px solid #fbd7a658;box-shadow:inset 0 0 18px #ffc68c23;
+ border-radius:2px}
+.xwr-ceremonial-stage::after{content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse at 0 0,#ffdd9a45,transparent 22%),radial-gradient(ellipse at 100% 100%,#ffbf8640,transparent 22%);
+ opacity:.63}
+.xwr-stage-decoration{display:none}
+#xwr-intro.xwr-arrival .xwr-intro-frame,.xwr-newyear-intro.xwr-arrival .xwr-intro-frame{
+ border-color:#ffe2b4c9;box-shadow:0 0 0 2px #ffe5b83a,0 0 32px #ffcc9a52,0 15px 65px #24132a67
+}
+.xwr-arrival .xwr-intro-frame::before{inset:6px;border-color:#ffe7bb5d}
+.xwr-arrival .xwr-intro-frame i{opacity:.95;border-color:#fff0c9}
+.xwr-stage-backdrop::before{filter:blur(38px) saturate(1.24)}
+.xwr-stage-backdrop::after{
+ background:radial-gradient(ellipse at 44% 9%,#ffd6a533,transparent 38%),radial-gradient(ellipse at 83% 88%,#ffc3983b,transparent 42%),linear-gradient(145deg,#3f24395e,#3b183b79 55%,#5b254742)
+}
+#xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+ width:min(480px,calc(100vw - 46px));min-height:84px;gap:15px;padding:14px 25px;
+ border:1px solid #ffe9b9;border-radius:17px;
+ background:radial-gradient(ellipse at 50% 0%,#dca59276,transparent 67%),linear-gradient(125deg,#58293e 0%,#9d5d70 38%,#78435e 68%,#4a273e 100%);
+ color:#fff1d1;box-shadow:0 0 0 2px #af725c,0 0 0 5px #f9d39c73,0 0 0 7px #ffdf9d20,inset 0 1px 0 #ffe7cbd0,0 13px 36px #3b1d327f,0 0 32px #ffc17a69
+}
+.xwr-invitation::before{inset:5px;border:1px solid #ffe6b4aa;border-radius:12px}
+.xwr-invitation::after{background:linear-gradient(107deg,transparent 24%,#ffedbc13 38%,#fff1cc77 49%,#ffe5b517 63%,transparent 76%);}
+.xwr-invitation .xwr-invitation-mark{width:17px;height:17px;flex-basis:17px;background:linear-gradient(#fff8d8,#f3bc73)}
+.xwr-invite-writing{max-height:47px;filter:drop-shadow(0 1px 0 #4b203f8c)}
+.xwr-newyear-entry .xwr-invite-writing{max-height:25px}
+#xwr-intro.xwr-arrival .xwr-intro-tools button,.xwr-newyear-intro.xwr-arrival .xwr-newyear-sound,.xwr-newyear-intro.xwr-arrival .xwr-skip{z-index:5;box-shadow:0 0 0 2px #e5b48b24,0 6px 16px #28162e44}
+@media(orientation:landscape){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{
+  left:calc((100% - var(--xwr-fit-w))/2 + var(--xwr-fit-w)*.28);
+  top:calc((100% - var(--xwr-fit-h))/2 + var(--xwr-fit-h)*.74);
+  bottom:auto;transform:translate(-50%,-50%);
+  width:min(480px,calc(var(--xwr-fit-w)*.45));max-width:calc(var(--xwr-fit-w)*.49)
+ }
+ #xwr-intro-play.xwr-invitation.xwr-entry-exit,.xwr-newyear-play.xwr-invitation.xwr-entry-exit{transform:translate(-50%,-43%)}
+}
+@media(orientation:portrait){
+ .xwr-ceremonial-stage::before{inset:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+ .xwr-ceremonial-stage .xwr-corner{width:66px;height:66px}
+ .xwr-ceremonial-stage .xwr-corner:nth-child(1),.xwr-ceremonial-stage .xwr-corner:nth-child(2){top:calc(8px + env(safe-area-inset-top))}
+ .xwr-ceremonial-stage .xwr-corner:nth-child(3),.xwr-ceremonial-stage .xwr-corner:nth-child(4){bottom:calc(8px + env(safe-area-inset-bottom))}
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{width:min(410px,calc(100vw - 38px));max-width:calc(100vw - 38px);min-height:73px;padding:11px 15px;gap:10px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #xwr-intro-play.xwr-invitation,.xwr-newyear-play.xwr-invitation{min-height:44px;padding:7px 12px;gap:8px;border-radius:10px}
+ .xwr-invite-writing{max-height:27px}
+ .xwr-ceremonial-stage .xwr-corner{width:48px;height:48px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .xwr-arrival .xwr-ceremonial-stage{animation:xwr-v35-reveal .85s cubic-bezier(.16,.72,.23,1) both}
+ .xwr-arrival .xwr-ceremonial-stage .xwr-corner{animation:xwr-v35-gold 1.7s ease-out both}
+ .xwr-arrival .xwr-invitation::after{animation:xwr-v34-foil 1.55s .2s ease-out both}
+ @keyframes xwr-v35-reveal{from{opacity:0}to{opacity:1}}
+ @keyframes xwr-v35-gold{0%{opacity:.2}38%{opacity:1;filter:drop-shadow(0 0 12px #ffe0a6e6)}100%{opacity:.92}}
+}
+@media(prefers-reduced-motion:reduce){.xwr-welcome-poster,.xwr-ceremonial-stage{transition:none}.xwr-arrival .xwr-ceremonial-stage{animation:none}}
