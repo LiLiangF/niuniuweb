@@ -2077,8 +2077,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-tools,
 .a-tail,
 .a-feet,
-.a-controls,
-.a-index {
+.a-controls {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2117,9 +2116,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 }
 .a-over,
 .a-sky,
-.a-index,
 .a-controls span,
-#aIndex,
 .a-end {
   font:
     13px/1.5 Consolas,
@@ -2184,20 +2181,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 }
 .a-page .a-sky:hover {
   color: var(--gold);
-}
-.a-nav {
-  position: relative;
-  z-index: 1;
-  grid-area: act;
-  justify-self: end;
-  display: grid;
-  gap: 14px;
-  justify-items: end;
-  max-width: 100%;
-  width: 100%;
-}
-.a-nav .a-row {
-  justify-content: end;
 }
 /* Only the inner-page header reserves this space for the shared portrait and its koi. */
 .a-mast #lake .ly-photo-tow {
@@ -2283,7 +2266,28 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: clamp(4px, 1vw, 12px);
+}
+#clipEnd [data-clip-page] {
+  padding-inline: clamp(9px, 2vw, 18px);
+  letter-spacing: normal;
+}
+#clipEnd [data-clip-page][aria-label] {
+  padding-inline: 0;
+  width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+#clipEnd [aria-current="page"] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #06283a;
+  text-shadow: none;
+  cursor: default;
+}
+#clipEnd[aria-busy="true"] { opacity: .65; cursor: progress; }
+@media (max-width: 375px) {
+  #clipEnd [data-clip-page][aria-label] { width: 38px; min-height: 38px; }
+  #clipEnd [data-clip-page] { padding-inline: 8px; font-size: 13px; }
 }
 .a-end {
   text-align: center;
@@ -2419,8 +2423,19 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   font-size: 15px;
 }
 #library {
+  /* 少量结果或空列表也要能滚动到搜索位置。 */
+  min-height: calc(100svh - 160px);
   margin-top: 46px;
 }
+.clip-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.clip-search .a-search { flex: 1; min-width: 0; }
+.clip-search input { min-width: 0; }
+#clipStatus:not(:empty) { margin-top: 16px; text-align: center; }
 .a-tools,
 .a-tabs {
   border-block: 1px solid var(--line);
@@ -2431,12 +2446,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 .a-tools .a-row,
 .a-tabs {
   gap: 6px;
-}
-.a-index {
-  font-size: 14px;
-  gap: 4px 12px;
-  margin: 8px 0;
-  color: var(--muted);
 }
 .a-page select,
 .a-form :is(input, textarea, select) {
@@ -2536,7 +2545,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 
 .a-profile,
 .a-write,
-.a-stage,
 .a-bay,
 .a-making {
   display: grid;
@@ -2887,80 +2895,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   #dict .sm-acc-chev { transition: none; }
 }
 
-.a-stage {
-  grid-template-columns: 1.35fr 1fr;
-  margin: 36px 0 0;
-}
-#aPrint {
-  display: grid;
-  justify-items: center;
-  position: relative;
-  gap: 7px;
-}
-.a-print,
-.a-mirror,
-.a-strip button,
-.a-tile > button {
-  display: block;
-  border: none;
-  overflow: hidden;
-  padding: 0;
-  background: transparent;
-}
-.a-page .a-print {
-  cursor: zoom-in;
-}
-.a-print img {
-  max-width: 100%;
-  max-height: 400px;
-  display: block;
-  object-fit: contain;
-  box-shadow: 0 15px 44px #02182d70;
-  border-radius: 6px;
-}
-.a-mirror {
-  height: 65px;
-  mask-image: linear-gradient(#0009, transparent);
-  filter: blur(1px);
-}
-.a-mirror img {
-  display: block;
-  max-width: 100%;
-  max-height: 400px;
-  transform: scaleY(-1) skewX(-7deg);
-  object-fit: contain;
-}
-.a-caption {
-  margin-bottom: 50px;
-}
-.a-caption h2 {
-  margin: 22px 0 8px;
-}
-.a-caption p {
-  margin-bottom: 10px;
-}
-.a-strip {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-}
-.a-strip button {
-  border-radius: 8px;
-  border: 2px solid transparent;
-  opacity: 0.82;
-}
-.a-strip button:is(:hover, [aria-pressed="true"]) {
-  border-color: var(--gold);
-  opacity: 1;
-}
-.a-strip img {
-  aspect-ratio: 1;
-  object-fit: cover;
-  width: 100%;
-  display: block;
-}
-
 .a-tile > button {
   display: block;
   border: none;
@@ -3249,12 +3183,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .a-mast {
     gap: 12px;
   }
-  .a-nav .a-row {
-    gap: 8px;
-  }
-  .a-nav .a-btn {
-    padding-inline: 13px;
-  }
   .a-catalog,
   .a-album,
   #letterGrid {
@@ -3345,18 +3273,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .a-page .a-sky {
     font-size: 12px;
     letter-spacing: 0;
-  }
-  .a-nav {
-    justify-self: stretch;
-    justify-items: stretch;
-    gap: 10px;
-  }
-  .a-nav .a-row {
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .a-nav .a-btn {
-    flex: 1;
   }
   .a-search {
     width: 100%;
@@ -3664,9 +3580,7 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 
 .a-page .a-ink,
 .a-page .a-heading,
-.a-page .a-caption,
 .a-page .a-tabs,
-.a-page .a-index,
 .a-page .a-tools,
 .a-page .a-end,
 .a-page .a-pages {

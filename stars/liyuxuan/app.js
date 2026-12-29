@@ -659,7 +659,7 @@
     order: 'default',
     rank: 0,
     paused: still.matches,
-    gal: {},
+    galleryDepth: {},
     wall: 0,
     opened: new Set(),
     words: '',
@@ -743,21 +743,19 @@
   }
   function aPage(d, M) {
     const defs = {
-      archive: ['鱼塘档案', '01', 'PROFILE', '直播间梗百科', 'dict', '高光里程碑', 'milestones', aProfile],
-      clips: ['水下切片', '02', 'CLIPS', '查看片单', 'library', '捞一段', 'lucky', aClips],
-      gallery: ['倒影图库', '03', 'GALLERY', '浏览整组', 'photos', '投递作品', 'give', aGallery],
-      wall: ['漂流瓶', '04', 'LETTERS', readOnly ? '读示例信件' : '读来信', 'letters', '写一封', 'writing', aWall],
-      submit: ['投放投稿', '05', 'SUBMIT', '填写内容', 'details', '核对预览', 'review', aSubmit]
+      archive: ['鱼塘档案', '01', 'PROFILE', aProfile],
+      clips: ['水下切片', '02', 'CLIPS', aClips],
+      gallery: ['倒影图库', '03', 'GALLERY', aGallery],
+      wall: ['漂流瓶', '04', 'LETTERS', aWall],
+      submit: ['投放投稿', '05', 'SUBMIT', aSubmit]
     };
-    const [title, num, en, jump, id, action, anchor, make] = defs[state.route];
+    const [title, num, en, make] = defs[state.route];
     document.title = `${title} · 鲤鱼炫的蓝色鱼塘`;
-    const head = state.route === 'clips' ? aSearch('findClip', '搜片名、简介、作者或标签', a.query) : '';
     return `<div class="a-page" data-route-page="${state.route}">
          <header class="a-mast">
           <div class="a-ink"><div class="a-over"><i></i>${num}　/　${en}</div><h1>${title}</h1>
           <button type="button" class="ly-sky-trigger a-sky" aria-haspopup="dialog" aria-controls="lyWeather" aria-label="鱼塘天气"><b>鱼塘天气</b>　⌄</button></div>
           <div data-home-frame></div>
-          <div class="a-nav">${head}<div class="a-row">${aJump(jump + ' ↓', id, 'a-gold')}${anchor === 'lucky' ? aBtn(action, 'data-lucky') : anchor === 'give' ? aLink(action + ' ↗', aGalSubmit()) : aJump(action, anchor)}</div></div>
          </header>
          ${make(d, M)}
          <div class="a-tail">${aLink('返回池面', '#/home', 'a-plain')}${aBtn('回到顶部 ↑', 'data-top')}</div>
@@ -1131,7 +1129,8 @@
     filterDictionary();
   }
 
-  const clipBatch = 20;
+  // 接口分页独立于屏幕宽度，旋转设备时仍按原偏移请求。
+  const clipPageSize = 20;
   let libraryCache = null;
   const libraryKey = d => d.clips.map(c => c.id).join(',');
   function currentLibrary(d) {
@@ -1161,16 +1160,20 @@
        <div class="a-info"><span>${aAuthor(c.author_nick, c.member_verified)}</span>${front ? `<a href="${aURL(c.url)}" download>下载视频</a>` : `<span>看原片 ↗</span>`}</div></div></${tag}>`;
   }
   function aClips(d) {
-    return `<div id="clipStatus" role="status" class="a-row"></div><section class="a-theater a-glass" aria-label="高播放量推荐">
+    return `<section class="a-theater a-glass" aria-label="高播放量推荐">
      <div id="feature" aria-live="off"></div>
      <div class="a-controls">${aBtn('‹', 'data-shift="-1" aria-label="上一条推荐"', 'a-round')}<span id="featureNo"></span>${aBtn('›', 'data-shift="1" aria-label="下一条推荐"', 'a-round')}${aBtn(a.paused ? '自动轮播' : '暂停轮播', 'id="pauseReel"', 'a-plain')}</div></section>
      <section class="a-section" id="library">
       ${aHeading('切片库', aLink('＋ 分享切片', '#/submit?kind=clip'), '<span id="result" role="status"></span>')}
+      <div class="clip-search">
+        ${aSearch('findClip', '搜片名、简介、作者或标签', a.query)}
+        ${aBtn('捞一段', 'data-lucky aria-label="从当前展示中捞一段"', 'a-gold')}
+      </div>
       <div class="a-tools"><div id="platforms" class="a-row"></div>
       <div class="a-row"><select id="sortClips" aria-label="切片排序"><option value="default">默认顺序</option><option value="new">最近发布</option><option value="views">播放量从高到低</option><option value="old">最早发布</option></select>
       ${aBtn('清空筛选', 'data-reset', 'a-plain')}</div></div>
-      <div class="a-row a-index" id="skipList"></div><div id="catalog" class="a-catalog"></div>
-      <div id="clipEnd" class="a-end"></div></section>`;
+      <div id="catalog" class="a-catalog" role="region" aria-label="切片列表"></div>
+      <div id="clipStatus" role="status"></div><nav id="clipEnd" class="a-end" aria-label="切片分页"></nav></section>`;
   }
   function aBindClips(d) {
     const search = qA('#findClip'),
@@ -1185,19 +1188,32 @@
     // The detail endpoint returns the latest 200 at most. Continue at the page
     // containing the first unseen offset, deduplicating overlap by clip ID.
     const rows = cache?.rows.slice() || d.clips.slice();
-    let page = cache?.page ?? Math.floor(rows.length / clipBatch) + 1;
+    let page = cache?.page ?? Math.floor(rows.length / clipPageSize) + 1;
     let complete = readOnly || !!cache?.complete;
-    let limit = cache?.limit || clipBatch;
+    const narrow = matchMedia('(max-width: 700px)');
+    const pageSize = () => narrow.matches ? 12 : 18;
+    let offset = cache?.offset || 0;
     let pending = null;
     const status = qA('#clipStatus');
     const end = qA('#clipEnd');
     const remember = () => {
-      libraryCache = { key:libraryKey(d), rows, page, limit, complete, at:performance.now() };
+      libraryCache = { key:libraryKey(d), rows, page, offset, complete, at:performance.now() };
     };
-    a.timers.push(() => {
+    function cancelPage() {
       clearTimeout(pending?.timer);
       pending?.controller.abort();
       pending = null;
+      end.removeAttribute('aria-busy');
+    }
+    function resizePage() {
+      cancelPage();
+      status.textContent = '';
+      renderPage();
+    }
+    narrow.addEventListener('change', resizePage);
+    a.timers.push(() => {
+      narrow.removeEventListener('change', resizePage);
+      cancelPage();
     });
     const popularity = (x, y) => (y.play_count || 0) - (x.play_count || 0),
       age = (c) => c.pub_ts || c.created_at;
@@ -1214,7 +1230,7 @@
         String(a.rank + 1).padStart(2, '0') + ' / ' + String(shown.length).padStart(2, '0');
       qA('.a-controls').hidden = shown.length < 2;
     }
-    function filter(reset = false) {
+    function filter(reset = false, refreshFeature = true) {
       a.query = search.value;
       a.order = sort.value;
       const terms = a.query.toLowerCase().trim().split(/\s+/);
@@ -1234,14 +1250,14 @@
         );
       if (reset) {
         a.rank = 0;
-        limit = clipBatch;
-        remember();
+        cancelPage();
+        status.textContent = '';
+        offset = 0;
       }
-      shown = current
-        .filter((c) => !directA(c))
-        .sort(popularity)
-        .slice(0, 5);
-      feature();
+      if (refreshFeature) {
+        shown = current.filter((c) => !directA(c)).sort(popularity).slice(0, 5);
+        feature();
+      }
       qA('#platforms').innerHTML = Object.entries(aPlatforms)
         .map(([k, label]) =>
           aBtn(
@@ -1253,67 +1269,67 @@
         .join('');
       const scope = complete ? '共' : '已载入';
       qA('#result').textContent = scope + ' ' + rows.length + ' 条 · 匹配 ' + current.length + ' 条';
-      qA('[data-jump="library"]').textContent = '查看匹配的 ' + current.length + ' 条 ↓';
-      renderBatch();
+      renderPage();
     }
 
-    function renderBatch() {
-      const batch = current.slice(0, limit);
-      const moreLocal = batch.length < current.length;
-      const lucky = qA('[data-lucky]');
-      lucky.disabled = !batch.length;
-      lucky.textContent = '从当前展示中捞一段';
-      qA('#skipList').innerHTML = batch.length > clipBatch
-        ? '<span>快速定位</span>' + batch.map((c, i) => i % clipBatch === 0
-            ? aJump(`${i + 1} – ${Math.min(i + clipBatch, batch.length)}`, 'clip-' + Number(c.id), 'a-plain')
-            : '').join('') + aJump('已展示末条 ↓', 'clip-' + Number(batch.at(-1).id), 'a-plain')
-        : '';
-      // Leave already displayed cards (including playing videos) in place when appending.
-      const existing = allA('.a-clip', list);
-      const append = existing.length <= batch.length &&
-        existing.every((el, i) => el.id === 'clip-' + Number(batch[i].id));
-      const start = append ? existing.length : 0;
+    function renderPage() {
+      const size = pageSize();
+      const count = Math.ceil(current.length / size);
+      const index = Math.max(0, Math.min(Math.floor(offset / size), count - 1));
+      offset = index * size;
+      remember();
+      const items = current.slice(offset, offset + size);
+      qA('[data-lucky]').disabled = !items.length;
       const template = document.createElement('template');
-      template.innerHTML = batch.slice(start).map((c, i) =>
-        aBreak(start + i, batch.length, 'library', '平台与排序', clipBatch) + aClipCard(c, start + i)
-      ).join('');
-      if (append) list.append(template.content);
-      else {
-        const videos = new Map(allA('video', list).map(node => [node.parentElement.id, node]));
-        for (const video of template.content.querySelectorAll('video')) {
-          const previous = videos.get(video.parentElement.id);
-          if (previous?.src === video.src) video.replaceWith(previous);
-        }
-        list.replaceChildren(template.content);
+      template.innerHTML = items.map((c, i) => aClipCard(c, offset + i)).join('');
+      const videos = new Map(allA('video', list).map(node => [node.parentElement.id, node]));
+      for (const video of template.content.querySelectorAll('video')) {
+        const previous = videos.get(video.parentElement.id);
+        if (previous?.src === video.src) video.replaceWith(previous);
       }
-      allA('.a-break span', list).forEach((el, i) => {
-        el.textContent = (i + 1) * clipBatch + ' / ' + batch.length;
-      });
-      end.innerHTML = (batch.length
-        ? `已展示 ${batch.length} 条　${aJump('回到片单 ↑', 'library')}`
-        : '已载入的片段中没有匹配项。' + aBtn('清空筛选', 'data-reset'))
-        + (moreLocal || !complete ? aBtn(moreLocal ? '加载更多' : '加载下一页', 'data-more-clips', 'a-gold') : '　已到片单末尾');
-      const more = end.querySelector('[data-more-clips]');
-      if (more) more.disabled = !!pending;
+      list.replaceChildren(template.content);
+      list.setAttribute('aria-label', items.length ? '切片列表，第 ' + (index + 1) + ' 页' : '切片列表');
+
+      const controls = [];
+      const pageButton = (label, target, attrs = '') =>
+        aBtn(label, `data-clip-page="${target}" aria-controls="catalog" ${attrs}`);
+      if (!items.length) {
+        controls.push('<span>已载入的片段中没有匹配项。</span>', aBtn('清空筛选', 'data-reset'));
+      } else if (count > 1 || !complete) {
+        controls.push(pageButton('上一页', index - 1, index ? '' : 'disabled'));
+        const width = narrow.matches ? 3 : 5;
+        const first = Math.max(0, Math.min(index - Math.floor(width / 2), count - width));
+        for (let i = first; i < Math.min(count, first + width); i++) {
+          controls.push(pageButton(i + 1, i, `aria-label="第 ${i + 1} 页"` + (i === index ? ' aria-current="page"' : '')));
+        }
+      }
+      if (count > 1 || !complete) {
+        controls.push(pageButton('下一页', count ? index + 1 : 0, complete && index + 1 >= count ? 'disabled' : ''));
+      }
+      end.innerHTML = controls.join('');
+      end.hidden = !controls.length;
     }
 
-    async function loadMore(button) {
-      if (pending) return;
-      if (limit < current.length) {
-        limit += clipBatch;
-        remember();
-        renderBatch();
+    async function turnPage(button) {
+      if (pending || !end.contains(button) || button.hasAttribute('aria-current')) return;
+      const size = pageSize();
+      const target = Number(button.dataset.clipPage) * size;
+      if (target < 0) return;
+      status.textContent = '';
+      if (complete || target + size <= current.length || target < offset) {
+        offset = target;
+        renderPage();
+        aGo('catalog', true);
         return;
       }
-      if (complete) return;
-      button.disabled = true;
-      button.textContent = '正在加载…';
-      status.textContent = '正在加载下一页…';
+      // 只有主动翻到尚未载入的范围才取一页，筛选无匹配时不连续请求。
+      end.setAttribute('aria-busy', 'true');
+      status.textContent = '正在加载…';
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
       pending = { controller, timer };
       try {
-        const res = await fetch('/api/cosmos/clips?star=liyuxuan&sort=latest&limit=' + clipBatch + '&page=' + page,
+        const res = await fetch('/api/cosmos/clips?star=liyuxuan&sort=latest&limit=' + clipPageSize + '&page=' + page,
           { signal:controller.signal });
         if (!res.ok) throw Error();
         const data = await res.json();
@@ -1321,8 +1337,8 @@
         const { items, total, has_more:hasMore } = data;
         if (!Number.isSafeInteger(total) || total < 0 || data.page !== page ||
             !Array.isArray(items) || typeof hasMore !== 'boolean' || (hasMore && page >= 200) ||
-            items.length !== Math.max(0, Math.min(clipBatch, total - (page - 1) * clipBatch)) ||
-            hasMore !== ((page - 1) * clipBatch + items.length < total)) throw Error();
+            items.length !== Math.max(0, Math.min(clipPageSize, total - (page - 1) * clipPageSize)) ||
+            hasMore !== ((page - 1) * clipPageSize + items.length < total)) throw Error();
         const ids = new Set(rows.map(c => String(c.id)));
         const incoming = new Set();
         for (const item of items) {
@@ -1331,22 +1347,21 @@
           incoming.add(String(item.id));
         }
         const added = items.filter(c => !ids.has(String(c.id)));
-        const displayed = Math.min(limit, current.length);
         rows.push(...added);
         page++;
         complete = !hasMore;
-        limit = Math.max(clipBatch, displayed + clipBatch);
         pending = null;
-        remember();
-        filter();
-        status.textContent = added.length ? '已载入 ' + added.length + ' 条新片段。' : '本页没有新片段。';
+        end.removeAttribute('aria-busy');
+        const previous = current.length;
+        offset = target;
+        filter(false, false);
+        if (current.length && (offset === target || current.length > previous)) aGo('catalog', true);
+        else status.textContent = complete ? '已到最后一页。' : '这批没有匹配项，可继续翻页。';
       } catch {
-        if (!pending) return;
+        if (pending?.controller !== controller) return;
         pending = null;
-        status.textContent = '加载失败，原有片段已保留。';
-        renderBatch();
-        const retry = end.querySelector('[data-more-clips]');
-        if (retry && current.length <= limit) retry.textContent = '加载失败，点击重试';
+        end.removeAttribute('aria-busy');
+        status.textContent = '加载失败，已保留本页，请再次点击翻页重试。';
       } finally {
         clearTimeout(timer);
       }
@@ -1354,16 +1369,19 @@
     const pause = qA('#pauseReel');
     sort.value = a.order;
     filter();
-    search.oninput = () => filter(true);
-    search.onkeydown = (e) => {
-      if (e.key === 'Enter') aGo('library');
+    search.oninput = () => {
+      // 输入时，上方推荐区可能随匹配结果显隐。保持搜索框的位置。
+      const top = search.getBoundingClientRect().top;
+      filter(true);
+      const delta = search.getBoundingClientRect().top - top;
+      if (delta) scrollBy({ top: delta, behavior: 'instant' });
     };
     sort.onchange = () => filter(true);
     qA('.a-page').addEventListener('click', (e) => {
       const t = e.target.closest('button');
       if (!t) return;
       const v = t.dataset;
-      if ('moreClips' in v) return loadMore(t);
+      if ('clipPage' in v) return turnPage(t);
       if (v.shift) feature(+v.shift);
       if (t === pause) {
         a.paused = !a.paused;
@@ -1383,7 +1401,7 @@
         aGo('library', true);
       }
       if ('lucky' in v && current.length) {
-        const id = 'clip-' + current[Math.floor(Math.random() * Math.min(current.length, limit))].id;
+        const id = 'clip-' + current[offset + Math.floor(Math.random() * Math.min(current.length - offset, pageSize()))].id;
         aGo(id, true);
         qA('#' + id).classList.add('a-caught');
         setTimeout(() => document.getElementById(id)?.classList.remove('a-caught'), 2600);
@@ -1446,12 +1464,16 @@
       (/^https?:/.test(x.source_url) ? aLink('来源 ↗', x.source_url, 'a-plain', outside) : '')
     );
   }
+  const galleryBatchSize = () => innerWidth <= 700 ? 12 : 16;
   function aGallery(d) {
     const groups = aAlbums(d),
       tab = ui.galFilter || Object.keys(groups).find((k) => groups[k].length) || 'desktop',
       album = groups[tab];
     if (state.realLoaded) ui.galFilter = tab;
-    return `<div class="a-row a-tabs">${Object.entries(groups)
+    // Restore enough cards before aResume scrolls back into this album.
+    const depth = scrollY || a.top.gallery ? a.galleryDepth[tab] || 0 : 0;
+    a.galleryDepth[tab] = Math.min(album.length, Math.max(galleryBatchSize(), depth));
+    return `<div class="a-row a-tabs" id="galleryTabs">${Object.entries(groups)
       .map(([k, arr]) =>
         aLink(
           `${galleryLabels[k]} <small>${arr.length}</small>`,
@@ -1461,77 +1483,49 @@
         )
       )
       .join('')}</div>
-     <section class="a-stage" id="stage" aria-label="组图预览">
-       <div id="aPrint"></div>
-       <div class="a-caption"><div class="a-row">${aBtn('‹', 'data-slide="-1" aria-label="上一张"', 'a-round')}<span id="aIndex"></span>${aBtn('›', 'data-slide="1" aria-label="下一张"', 'a-round')}</div>
-         <div id="aLabel"></div><div class="a-strip" aria-label="同组缩略图"></div>
-       </div>
-     </section>
      <section class="a-section" id="photos">${aHeading(galleryLabels[tab], aLink('＋ 投递' + galleryLabels[tab], aGalSubmit()), `${album.length} 张`)}
-     <div class="a-album a-${tab}">${album
-       .map(
-         (x, i) =>
-           aBreak(i, album.length, 'stage', '回到大图', 12) +
-           `<article class="a-tile">
+     ${album.length
+       ? `<div class="a-album a-${tab}">${galleryTiles(album, 0, a.galleryDepth[tab])}</div>`
+       : `<p>暂时没有${galleryLabels[tab]}，欢迎投递作品。</p>`}</section>`;
+  }
+  function galleryTiles(album, start, end) {
+    return album.slice(start, end).map((x, offset) => {
+      const i = start + offset;
+      return aBreak(i, album.length, 'galleryTabs', '回到分类', 12) +
+        `<article class="a-tile">
       <button type="button" data-sm-lb="${+x.id}" aria-label="查看原图 ${esc(x.title)}"><img src="${aURL(x.thumb_url || x.preview_url || x.image_url)}" loading="lazy" decoding="async" alt="${esc(x.title)}"></button>
       <div><h3>${esc(x.title)}</h3><small>${aAuthor(x.author_nick, x.member_verified)} · ${fmtInt(x.downloads)} 次下载</small>
-      <div class="a-row">${aPicActions(x)}${aBtn('投到水面 ↑', `data-project="${i}"`, 'a-plain')}</div></div></article>`
-       )
-       .join('')}</div></section>`;
+      <div class="a-row">${aPicActions(x)}</div></div></article>`;
+    }).join('');
+  }
+  function observeGallery(album, tab) {
+    if (a.galleryDepth[tab] >= album.length) return;
+    const grid = qA('#photos .a-album');
+    const marker = document.createElement('div');
+    marker.style.height = '1px';
+    marker.setAttribute('aria-hidden', 'true');
+    grid.after(marker);
+    const observer = new IntersectionObserver(entries => {
+      if (!marker.isConnected || !entries.some(entry => entry.isIntersecting)) return;
+      observer.unobserve(marker);
+      const start = a.galleryDepth[tab];
+      const end = Math.min(start + galleryBatchSize(), album.length);
+      grid.insertAdjacentHTML('beforeend', galleryTiles(album, start, end));
+      a.galleryDepth[tab] = end;
+      if (end < album.length) observer.observe(marker);
+      else marker.remove();
+    }, { rootMargin: '480px 0px' });
+    observer.observe(marker);
+    a.timers.push(() => observer.disconnect());
   }
   function aBindGallery(d) {
-    const tab = ui.galFilter || 'desktop',
-      album = aAlbums(d)[tab],
-      stage = qA('#stage');
-    if (!album.length) {
-      stage.innerHTML = '<p>暂时没有' + galleryLabels[tab] + '，欢迎投递作品。</p>';
-      return;
-    }
-    let i = a.gal[tab] || 0;
-    function show(index) {
-      i = (index + album.length) % album.length;
-      a.gal[tab] = i;
-      const x = album[i],
-        src =
-          x.kind === 'sticker' || ui.galFilter === 'stickers'
-            ? x.image_url
-            : x.preview_url || x.thumb_url || x.image_url;
-      qA('#aPrint').innerHTML =
-        `<button type="button" class="a-print" data-sm-lb="${+x.id}" aria-label="查看原图 ${esc(x.title)}"><img alt="${esc(x.title)}" src="${aURL(src)}"></button>
-         <button type="button" class="a-mirror" id="mirror" aria-label="轻触倒影，让水面泛起涟漪"><img src="${aURL(src)}" alt=""></button>`;
-      qA('#aLabel').innerHTML =
-        `<h2>${esc(x.title)}</h2><p>${aAuthor(x.author_nick, x.member_verified)}　${aDate(x.created_at)}</p><div class="a-row">${aPicActions(x)}</div>`;
-      qA('#aIndex').textContent = i + 1 + ' / ' + album.length;
-      const offset = Math.min(Math.max(0, i - 2), Math.max(0, album.length - 5));
-      qA('.a-strip').innerHTML = album
-        .slice(offset, offset + 5)
-        .map(
-          (p, j) =>
-            `<button type="button" data-thumb="${offset + j}" aria-label="${esc(p.title)}" aria-pressed="${offset + j === i}"><img src="${aURL(p.thumb_url || p.preview_url || p.image_url)}" alt=""></button>`
-        )
-        .join('');
-      qA('#mirror').onclick = (e) => {
-        if (!still.matches)
-          e.currentTarget.animate(
-            [{ filter: 'blur(1px)' }, { filter: 'blur(5px)', transform: 'scaleX(1.08)' }, { filter: 'blur(1px)' }],
-            950
-          );
-      };
-    }
-    show(i);
+    const tab = ui.galFilter || 'desktop';
+    observeGallery(aAlbums(d)[tab], tab);
+    if (tab !== 'stickers') return;
     qA('.a-page').addEventListener('click', async (e) => {
       const t = e.target.closest('button');
       if (!t) return;
       const v = t.dataset;
-      if (v.slide) show(i + Number(v.slide));
-      if ('thumb' in v) {
-        show(+v.thumb);
-        qA(`[data-thumb="${v.thumb}"]`).focus({ preventScroll: true });
-      }
-      if ('project' in v) {
-        show(+v.project);
-        aGo('stage');
-      }
       if (v.copySticker) {
         try {
           const img = new Image();
@@ -1549,12 +1543,6 @@
         }
       }
     });
-    stage.onkeydown = (e) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        show(i + (e.key === 'ArrowLeft' ? -1 : 1));
-      }
-    };
   }
 
   function aWall(d) {
