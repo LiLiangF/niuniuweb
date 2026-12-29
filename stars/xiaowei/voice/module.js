@@ -92,7 +92,7 @@ const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)];
 const items=[{"id":"xw02","name":"可以了","type":"voice","icon":"♫","src":"audio/02.wav","duration":1.3,"reviewed":true,"original":2},{"id":"xw03","name":"训狗8连来一下","type":"voice","icon":"♫","src":"audio/03.wav","duration":1.7,"reviewed":true,"original":3},{"id":"xw04","name":"坐下","type":"voice","icon":"♫","src":"audio/04.wav","duration":1.0,"reviewed":true,"original":4},{"id":"xw05","name":"听话","type":"voice","icon":"♫","src":"audio/05.wav","duration":1.0,"reviewed":true,"original":5},{"id":"xw06","name":"又不听话啦","type":"voice","icon":"♫","src":"audio/06.wav","duration":1.6,"reviewed":true,"original":6},{"id":"xw07","name":"我不知道你要干嘛","type":"voice","icon":"♫","src":"audio/07.wav","duration":1.7,"reviewed":true,"original":7},{"id":"xw08","name":"有没有搞错啊","type":"voice","icon":"♫","src":"audio/08.wav","duration":1.7,"reviewed":true,"original":8},{"id":"xw09","name":"又开始骗我了","type":"voice","icon":"♫","src":"audio/09.wav","duration":1.1,"reviewed":true,"original":9},{"id":"xw10","name":"受不了","type":"voice","icon":"♫","src":"audio/10.wav","duration":1.3,"reviewed":true,"original":10},{"id":"xw11","name":"给我滚出去","type":"voice","icon":"♫","src":"audio/11.wav","duration":1.5,"reviewed":true,"original":11}];
 const by=id=>items.find(x=>x.id===id),approved=()=>items.filter(x=>x.reviewed),esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),status=t=>{$('#status').textContent=t};
 function read(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
-let fav=new Set(read('xw.voice3.fav',[])),saved=[],best=Number(read('xw.voice3.best',0))||0;let filter='all',adding=false,queue=[],loop=false,rev=false,echo=false,clean=false,rate=1,pan=0,current=null,loadingId=null,lastPlayedId=items[0]?.id||null,token=0,ctx,master,ctxPrimed=false,mediaEl=null,liveNodes=new Set(),timer=0,animation=0,beatTimer=0,gameSerial=0,gamePhase='off',gameSeq=[],gameInput=0,activeTab='pads',fxKind='normal',fxRunning=false,fxRun=0;
+let fav=new Set(read('xw.voice3.fav',[])),saved=[],best=Number(read('xw.voice3.best',0))||0;let filter='all',adding=false,queue=[],loop=false,rev=false,echo=false,clean=false,rate=1,pan=0,current=null,loadingId=null,lastPlayedId=items[0]?.id||null,token=0,ctx,master,ctxPrimed=false,mediaEl=null,mediaSeq=0,mediaCancel=null,liveNodes=new Set(),timer=0,animation=0,beatTimer=0,gameSerial=0,gamePhase='off',gameSeq=[],gameInput=0,activeTab='pads',fxKind='normal',fxRunning=false,fxRun=0;
 
 function primeSession(){if(navigator.audioSession){try{navigator.audioSession.type='playback'}catch{}}}
 function ensureCtxSync(){
@@ -151,9 +151,13 @@ function getMediaEl(){
  return mediaEl;
 }
 function stopMedia(){
- if(!mediaEl)return;
- mediaEl.onplaying=mediaEl.onended=mediaEl.onerror=null;
- try{mediaEl.pause();mediaEl.currentTime=0}catch{}
+ mediaSeq++;
+ const cancel=mediaCancel;mediaCancel=null;
+ if(mediaEl){
+  mediaEl.onplaying=mediaEl.onended=mediaEl.onerror=null;
+  try{mediaEl.pause();mediaEl.currentTime=0}catch{}
+ }
+ if(cancel)cancel();
 }
 function syncDeck(stateText,titleText,isPlaying=false,isLoading=false){
  const st=$('#deckState'),now=$('#now'),btn=$('#playToggle'),disc=$('#discPlay');
@@ -200,31 +204,42 @@ function tick(start,d,id){if(id!==token||!ctx)return;$('#progress').value=Math.m
 function playDirect(x,id,s,isMix,idx,total){
  return new Promise((resolve,reject)=>{
   const el=getMediaEl();stopMedia();
+  const attempt=++mediaSeq;
+  const isActive=()=>id===token&&attempt===mediaSeq;
   el.volume=Math.max(0,Math.min(1,s.vol));
   el.src=mediaUrl(x.src);
   let settled=false,started=false;
-  const done=(ok,err)=>{if(settled)return;settled=true;clearTimeout(guard);el.onplaying=el.onended=el.onerror=null;ok?resolve():reject(err||Error('播放失败'))};
-  const guard=setTimeout(()=>{if(!started)done(false,Error('音频加载超时'))},10000);
-  const tickMedia=()=>{if(id!==token||settled)return;const d=(Number.isFinite(el.duration)&&el.duration>0)?el.duration:(x.duration||1);$('#progress').value=Math.min(1,(el.currentTime||0)/Math.max(.05,d));animation=requestAnimationFrame(tickMedia)};
+  const done=(ok,err)=>{
+   if(settled)return;
+   settled=true;clearTimeout(guard);
+   if(attempt===mediaSeq){mediaCancel=null;el.onplaying=el.onended=el.onerror=null}
+   ok?resolve():reject(err||Error('播放失败'));
+  };
+  mediaCancel=()=>done(true);
+  const guard=setTimeout(()=>{
+   if(!isActive()){done(true);return}
+   if(!started){mediaCancel=null;stopMedia();done(false,Error('音频加载超时'))}
+  },10000);
+  const tickMedia=()=>{if(!isActive()||settled)return;const d=(Number.isFinite(el.duration)&&el.duration>0)?el.duration:(x.duration||1);$('#progress').value=Math.min(1,(el.currentTime||0)/Math.max(.05,d));animation=requestAnimationFrame(tickMedia)};
   el.onplaying=()=>{
-   if(id!==token){stopMedia();done(true);return}
+   if(!isActive()){if(attempt===mediaSeq)stopMedia();done(true);return}
    started=true;clearTimeout(guard);loadingId=null;renderPads();
    syncDeck(isMix?'正在连播 '+(idx+1)+' / '+total:'正在播放',x.name,true,false);
    status(isMix?'正在连播 '+(idx+1)+' / '+total:'正在播放 '+x.name);
    cancelAnimationFrame(animation);tickMedia();
   };
-  el.onended=()=>{if(id===token)$('#progress').value=1;done(true)};
-  el.onerror=()=>done(false,Error('音频加载失败'));
+  el.onended=()=>{if(!isActive()){done(true);return}$('#progress').value=1;done(true)};
+  el.onerror=()=>{if(!isActive()){done(true);return}mediaCancel=null;stopMedia();done(false,Error('音频加载失败'))};
   try{
    const p=el.play();
-   if(p&&typeof p.catch==='function')p.catch(err=>{if(id!==token){done(true);return}done(false,err)});
-  }catch(err){done(false,err)}
+   if(p&&typeof p.catch==='function')p.catch(err=>{if(!isActive()){done(true);return}mediaCancel=null;stopMedia();done(false,err)});
+  }catch(err){if(!isActive()){done(true);return}mediaCancel=null;stopMedia();done(false,err)}
  });
 }
 async function run(ids,isMix=false){
  ensureCtxSync();
  haltGame();
- token++;clearTimeout(timer);cancelAnimationFrame(animation);clearInterval(beatTimer);beatTimer=0;stopMedia();
+ token++;fxRunning=false;clearTimeout(timer);cancelAnimationFrame(animation);clearInterval(beatTimer);beatTimer=0;stopMedia();
  $('#beatStart').textContent='▶ 播放节奏';$$('.current').forEach(x=>x.classList.remove('current'));
  for(const n of liveNodes){try{n.stop()}catch{}}liveNodes.clear();
  const id=token;const s=settings();const plain=isPlainSettings(s);
@@ -283,7 +298,7 @@ function toggleMainPlay(){
  if(pick)run([pick.id]);else status('没有可播放的原声');
 }
 $('#approveAll').onclick=()=>{const pending=items.filter(x=>!x.reviewed);if(!pending.length){status('没有待确认片段');return}if(!window.confirm('确认已试听所有候选片段，且都是小唯本人原声？'))return;pending.forEach(x=>x.reviewed=true);refreshSources();status('已将确认的原声加入全部玩法')};
-$('#padGrid').addEventListener('pointerdown',e=>{const btn=e.target.closest('[data-pad]');if(!btn||adding)return;const x=by(btn.dataset.pad);if(x&&x.src&&!x.buffer)prefetchRaw(x)},{passive:true});
+$('#padGrid').addEventListener('pointerdown',e=>{const btn=e.target.closest('[data-pad]');if(!btn||adding||isPlainSettings(settings()))return;const x=by(btn.dataset.pad);if(x&&x.src&&!x.buffer&&!x.rawPromise)prefetchRaw(x)?.catch(()=>{})},{passive:true});
 $('#padGrid').onclick=e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.download){const x=by(b.dataset.download);if(x)unlock().then(()=>getBuffer(x)).then(buffer=>download(buffer,x.name.replace(/[^\p{L}\p{N}_-]+/gu,'_')+'.wav')).catch(()=>status('导出失败'));return;}if(b.dataset.approve){by(b.dataset.approve).reviewed=true;refreshSources();status('已通过试听复核，加入全部玩法');return}if(b.dataset.remove){haltGame();stop();const i=items.findIndex(x=>x.id===b.dataset.remove);if(i>=0){items.splice(i,1);queue=queue.filter(x=>x!==b.dataset.remove);fav.delete(b.dataset.remove);refreshSources();status('已移除片段')}return;}if(b.dataset.pad)select(b.dataset.pad);if(b.dataset.fav){let id=b.dataset.fav;fav.has(id)?fav.delete(id):fav.add(id);save('xw.voice3.fav',[...fav].filter(x=>!x.startsWith('local')));renderPads()}};
 $$('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;$$('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderPads()});
 $('#random').onclick=()=>{let a=approved().filter(x=>x.id!==current&&(filter==='all'||filter==='fav'&&fav.has(x.id)||x.type===filter));if(!a.length)a=approved();if(a.length)run([a[Math.floor(Math.random()*a.length)].id]);else status('没有可试听声音')};
@@ -378,7 +393,7 @@ async function repeatMode(mode){
  const configs={bounce:{n:4},fast:{n:5},stutter:{n:6},echo:{n:3}};const cfg=configs[mode];if(!cfg)return;
  syncDeck('加载复读原声…',x.name+' · 搞怪复读',false,true);
  try{
-  await unlock();const b=await getBuffer(x);if(g!==token)return;let at=ctx.currentTime+.035,end=at;
+  await unlock();const b=await getBuffer(x);if(g!==token)return;const startAt=ctx.currentTime+.035;let at=startAt,end=startAt;
   for(let i=0;i<cfg.n;i++){
    const speed=mode==='fast'?.85+i*.19:1,pan=mode==='bounce'?(i%2?.85:-.85):0;
    const input=mode==='stutter'&&i<cfg.n-1?slice(ctx,b,0,Math.min(.25,b.duration)):b;
@@ -386,7 +401,7 @@ async function repeatMode(mode){
    track(sound(ctx,input,master,s,at));end=at+input.duration/speed+(mode==='echo'?.22:0);at=end+(mode==='stutter'?.035:.11)
   }
   $('#repeatStatus').textContent='正在播放 '+x.name+' · '+cfg.n+' 连击';syncDeck('正在播放搞怪复读',x.name+' · 搞怪复读',true,false);
-  cancelAnimationFrame(animation);tick(at,Math.max(.2,end-at),g);
+  cancelAnimationFrame(animation);tick(startAt,Math.max(.2,end-startAt),g);
   timer=setTimeout(()=>{if(g===token){stop('复读结束');$('#repeatStatus').textContent='再换一个模式试试！'}},Math.max(40,(end-ctx.currentTime)*1000+100));
  }catch(e){if(g===token)stop('原声加载失败')}
 }
@@ -467,7 +482,7 @@ async function fxPlay(){
  syncDeck('正在处理变声…',label,false,true);$('#fxStatus').textContent='正在处理 '+fxNames[fxKind]+'…';
  try{
   const b=await renderFx();
-  if(g!==token||q!==fxRun)return;
+  if(g!==token||q!==fxRun){if(q===fxRun)fxRunning=false;return}
   syncDeck('正在试听变声',label,true,false);$('#fxStatus').textContent='正在试听 '+fxNames[fxKind];
   track(sound(ctx,b,master,{rate:1,pan:0,rev:false,echo:false,clean:false},ctx.currentTime));
   cancelAnimationFrame(animation);tick(ctx.currentTime,b.duration,g);
