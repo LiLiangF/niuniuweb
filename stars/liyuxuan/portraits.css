@@ -1,4 +1,4 @@
-/* Shared portrait frame and group selector. */
+/* Keep the glass frame exclusive to the home page and the proof sheet. */
 @font-face {
   font-family: 'PhotoHan';
   font-weight: 400;
@@ -13,9 +13,9 @@
   font-display: swap;
 }
 #lake, #sequence, .a-archive {
-  --art: PondArt, 'STKaiti', 'KaiTi', 'Pond Sans', StorySans, serif;
+  --art: "STKaiti","KaiTi",serif;
   --muted:#bfd5de;
-  --ui: 'Pond Sans', StorySans, 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --ui: "Microsoft YaHei UI","PingFang SC",sans-serif;
   --paper: #f3f9f8;
   --mist: #b5d6df;
   --gold: #ffdea0;
@@ -212,6 +212,7 @@
 }
 .folio #toggle {
   position: relative;
+  margin-left: -4px;
   width: 40px;
   padding-right: 5px;
 }

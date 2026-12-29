@@ -14,7 +14,7 @@
   var toastTimer = null;
   var ui = { galFilter: null, memeQ: '', memeCat: 'all', openMemeId: 0, submitKind: 'clip', selectedNoteId: 0 };
   var state = { data: null, route: 'home', realLoaded: false };
-  var avatarUrl = '/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp';
+  var avatarUrl = '/stars/liyuxuan/assets/liyuxuan-avatar.jpg';
   var galleryLabels = { desktop: '横屏壁纸', mobile: '竖屏写真', fanart: '粉丝二创', stickers: '表情包' };
   var PHOTO_TOW_CONFIG_KEY = 'ly-photo-tow-config-v1';
   var PHOTO_TOW_DEFAULTS = { speed: 1, enter: 6, hold: 7, exit: 5.5 };
@@ -63,15 +63,6 @@
   }
   const more = document.getElementById('lyMore');
   const panel = document.getElementById('lyMorePanel');
-  const captionButtons = panel.querySelectorAll('[data-cap]');
-  function selectCaption(value) {
-    document.documentElement.dataset.captions = value;
-    captionButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.cap === value)));
-  }
-  const caption = new URLSearchParams(location.search).get('caption');
-  selectCaption(['cn', 'off'].includes(caption) ? caption : 'both');
-  captionButtons.forEach(button => button.addEventListener('click', () => selectCaption(button.dataset.cap)));
-
   function closeMore() {
     panel.hidden = true;
     more.setAttribute('aria-expanded', 'false');

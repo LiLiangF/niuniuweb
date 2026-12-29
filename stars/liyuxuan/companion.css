@@ -1868,9 +1868,8 @@
 }
 
 @media (max-width: 480px) {
-  #dock {gap:0; justify-content:space-between}
-  #dock .nav-prefix {display:none}
-  #dock > :is(a,button) {min-width:35px; padding-inline:0; font-size:11px}
+  #dock {gap:0}
+  #dock > :is(a,button) {min-width:40px; padding-inline:0; font-size:clamp(10px,2.76vw,11px)}
   #dock > :is(a,button) i {width:34px;height:34px}
 }
 @media (max-width: 360px) {

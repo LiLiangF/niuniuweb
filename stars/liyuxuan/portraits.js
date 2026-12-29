@@ -1,4 +1,4 @@
-// One carousel instance follows the visitor across all six pages.
+// Home only. The six inner headers keep the Pages wooden-board carousel.
 'use strict';
 window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflectionPhotos, galleryLabels, lightboxDialog}) {
   const byId = id => document.getElementById(id);

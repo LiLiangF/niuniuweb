@@ -39,7 +39,7 @@
   launcher.type = 'button';
   launcher.dataset.panel = 'companion';
   launcher.setAttribute('aria-haspopup', 'dialog');
-  launcher.innerHTML = '<i aria-hidden="true"><span class="dock-face"></span></i><span class="buddy-label"></span>';
+  launcher.innerHTML = '<i aria-hidden="true"><span class="dock-face"></span></i>小炫陪伴';
   launcher.addEventListener('click', showHomeBuddy);
   // Keep the map with the other controls, outside the character's touch target.
   const shortcut = document.createElement('button');
@@ -79,9 +79,7 @@
   }
   function refreshLook() {
     launcher.querySelector('.dock-face').innerHTML = '<span class="model model-' + skin + '"></span>';
-    launcher.querySelector('.buddy-label').innerHTML = active
-      ? '小炫<span class="nav-prefix">陪伴</span>'
-      : '<span class="nav-prefix">显示</span>小炫';
+    launcher.lastChild.textContent = active ? '小炫陪伴' : '显示小炫';
     launcher.classList.add('lyx-face');
     shortcut.hidden = !active;
     if (!active) {
