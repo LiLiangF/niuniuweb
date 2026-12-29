@@ -50,13 +50,14 @@
     if (h === 'memes') return 'archive';
     if (h === 'gallery' || h === 'stickers') {
       var tab = h === 'stickers' ? 'stickers' : params.get('tab');
-      ui.galFilter = ['desktop', 'mobile', 'fanart', 'stickers'].includes(tab) ? tab : null;
+      if (tab !== null) ui.galFilter = ['desktop', 'mobile', 'fanart', 'stickers'].includes(tab) ? tab : null;
       return 'gallery';
     }
     if (h === 'submit') {
       var kind = params.get('kind');
-      ui.submitKind = ['sticker', 'gallery', 'meme'].includes(kind) ? kind : 'clip';
-      ui.submitTab = ['desktop', 'mobile', 'fanart'].includes(params.get('tab')) ? params.get('tab') : 'desktop';
+      if (kind !== null) ui.submitKind = ['sticker', 'gallery', 'meme'].includes(kind) ? kind : 'clip';
+      if (!ui.submitTab || params.has('tab') || kind === 'gallery')
+        ui.submitTab = ['desktop', 'mobile', 'fanart'].includes(params.get('tab')) ? params.get('tab') : 'desktop';
       ui.submitCategory = params.get('category');
     }
     return ['home', 'archive', 'clips', 'wall', 'submit'].includes(h) ? h : 'home';
@@ -651,7 +652,7 @@
     allA = (s, p = view) => [...p.querySelectorAll(s)];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const a = {
-    top: {},
+    reading: new Map(),
     badgeOpen: false,
     portraitId: 100,
     query: '',
@@ -661,6 +662,7 @@
     paused: still.matches,
     galleryDepth: {},
     wall: 0,
+    letterPage: 0,
     opened: new Set(),
     words: '',
     nick: '',
@@ -719,27 +721,43 @@
     a.timers.splice(0).forEach((fn) => fn());
     if (lightboxDialog.open) lightboxDialog.close();
   }
+  // Hash navigation replaces the previous page. Restore after mounting the destination,
+  // so native history traversal cannot scroll the outgoing DOM before we save its place.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  function readingKey() {
+    if (state.route === 'gallery') return 'gallery/' + ui.galFilter;
+    if (state.route === 'submit') return 'submit/' + ui.submitKind;
+    return state.route;
+  }
   function aRemember() {
-    if (!state.route) return;
-    a.top[state.route] = window.scrollY;
-    if (state.route === 'clips') {
-      const y = document.getElementById('lyTopbar').offsetHeight;
-      const match = allA('#catalog .a-clip').find((el) => {
-        const r = el.getBoundingClientRect();
-        return r.bottom > y && r.top <= y + 110;
-      });
-      a.readingClip = match?.id || null;
+    const top = Math.max(0, window.scrollY);
+    const place = { top };
+    if (top > 0) {
+      const bar = document.getElementById('lyTopbar').getBoundingClientRect().bottom;
+      const nodes = allA('section[id], #catalog .a-clip, #dict');
+      // A section-relative offset also works after rotating the device or reflowing the header.
+      for (const node of nodes) {
+        if (node === lake) continue;
+        const rect = node.getBoundingClientRect();
+        if (rect.top <= bar + 110 && rect.bottom > bar) {
+          place.id = node.id;
+          place.offset = rect.top - bar;
+        }
+      }
     }
+    a.reading.set(readingKey(), place);
     if (state.route === 'submit') aSaveForm();
   }
   function aResume() {
     if (location.hash.startsWith('#/memes')) return aGo('dict', true);
-    if (state.route === 'clips' && a.top.clips) {
-      const match = document.getElementById(a.readingClip);
-      if (match && Math.abs(match.getBoundingClientRect().top + scrollY - a.top.clips) > innerHeight)
-        return aGo(match.id, true);
-      scrollTo(0, a.top.clips);
+    const place = a.reading.get(readingKey());
+    const node = place?.id && document.getElementById(place.id);
+    let top = place?.top ?? 0;
+    if (node && view.contains(node)) {
+      const bar = document.getElementById('lyTopbar').getBoundingClientRect().bottom;
+      top = scrollY + node.getBoundingClientRect().top - bar - place.offset;
     }
+    window.scrollTo({ top, behavior: 'instant' });
   }
   function aPage(d, M) {
     const defs = {
@@ -1471,7 +1489,7 @@
       album = groups[tab];
     if (state.realLoaded) ui.galFilter = tab;
     // Restore enough cards before aResume scrolls back into this album.
-    const depth = scrollY || a.top.gallery ? a.galleryDepth[tab] || 0 : 0;
+    const depth = scrollY || a.reading.get('gallery/' + tab)?.top ? a.galleryDepth[tab] || 0 : 0;
     a.galleryDepth[tab] = Math.min(album.length, Math.max(galleryBatchSize(), depth));
     return `<div class="a-row a-tabs" id="galleryTabs">${Object.entries(groups)
       .map(([k, arr]) =>
@@ -1545,27 +1563,45 @@
     });
   }
 
-  function aWall(d) {
-    return `<section class="a-bay"><div><div class="a-bottles" aria-label="选择漂流瓶"></div>
-       <div class="a-row a-pages">${aBtn('上一批', 'data-batch="-1"')}<span id="poolNo"></span>${aBtn('下一批', 'data-batch="1"')}${aBtn('换一批', 'data-batch="random"', 'a-plain')}</div></div>
-       <div class="a-post" id="reading"><div id="envelope" aria-live="polite"></div>
-       <div class="a-row">${aBtn('再捞一封', 'id="fishLetter"', 'a-gold')}${aJump('写一封 ↓', 'writing')}</div></div></section>
-       <section class="a-section a-glass a-write" id="writing">
-         <div><div class="a-over">寄给鲤鱼炫</div><h2>留一封信</h2><p>今天想把哪句话留在鱼塘？</p><small>${readOnly ? '信件均为示例，仅可预览草稿，不会发送或同步点赞。' : '装瓶前可以预览，发出后按站内规则审核。'}</small></div>
+  const LETTERS_PER_PAGE = 20;
+  function aWall() {
+    return `<div class="a-bay"><section id="reading">
+       <div class="a-bottles" aria-label="选择漂流瓶"></div>
+       <div class="a-row a-pages">${aBtn('上一批', 'data-batch="-1"')}<span id="poolNo"></span>${aBtn('下一批', 'data-batch="1"')}${aBtn('换一批', 'data-batch="random"', 'a-plain')}</div>
+       <div class="a-row letter-actions">
+         ${aBtn('捞一封', 'id="fishLetter" data-fish aria-haspopup="dialog"', 'a-gold')}
+         ${aJump('写一封', 'writing', 'a-plain')}
+         ${aJump(readOnly ? '读示例信' : '读来信', 'letters', 'a-plain')}
+       </div></section>
+       <section class="a-glass a-write" id="writing">
+         <div><h2>留一封信</h2><small>${readOnly ? '信件均为示例，仅可预览草稿，不会发送或同步点赞。' : '装瓶前可以预览，发出后按站内规则审核。'}</small></div>
          <form id="smWallForm" class="a-form">
           <label>昵称<input required maxlength="24" name="nick" value="${esc(a.nick)}" placeholder="如何称呼你？"></label>
           <label>信的内容<textarea required minlength="2" maxlength="240" name="content" rows="4" placeholder="写下想说的话…">${esc(a.letter)}</textarea></label>
           <div class="a-row"><small id="chars"></small><button class="a-btn a-gold" type="button" id="previewLetter">预览装瓶</button><button class="a-btn" type="submit">发出漂流瓶</button></div>
           <div id="draftLetter" hidden></div>
-         </form></section>
+         </form></section></div>
+       <dialog id="letterPaper" aria-labelledby="paperTitle">
+         ${aBtn('×', 'id="shutLetter" aria-label="关闭信件" autofocus', 'a-round')}
+         <div id="paperBody"></div>
+       </dialog>
        <section class="a-section" id="letters">${aHeading(readOnly ? '示例来信' : '鱼塘来信', aSearch('findNote', '搜索昵称或正文', a.words), '<span id="noteCount" role="status"></span>')}
-        <div id="letterGrid"></div><div class="a-end" id="noteEnd"></div></section>`;
+        <div id="letterGrid"></div>
+        <div class="a-end" id="noteEnd">
+          <nav class="a-row" aria-label="来信分页" id="letterPages">
+            ${aBtn('上一页', 'data-page-step="-1"')}<span id="pageNo"></span>${aBtn('下一页', 'data-page-step="1"')}
+          </nav>
+          <div id="emptyLetters" hidden></div>${aJump('回到水面 ↑', 'reading', 'a-plain')}
+        </div></section>`;
   }
   function aBindWall(d) {
     const arr = d.notes,
       total = Math.max(1, Math.ceil(arr.length / BOTTLES_PER_PAGE)),
       form = qA('#smWallForm'),
-      find = qA('#findNote');
+      find = qA('#findNote'),
+      paper = qA('#letterPaper'),
+      body = qA('#paperBody'),
+      pending = new Set();
     const byId = (id) => arr.find((x) => x.id === id);
     a.wall = Math.min(a.wall, total - 1);
     qA('[data-batch="random"]').disabled = total < 2;
@@ -1573,9 +1609,33 @@
     const like = (n) =>
       aBtn(
         '♥ ' + fmtInt(n.likes),
-        `${readOnly ? 'disabled data-heart' : 'data-sm-like'}="${+n.id}" aria-pressed="${!!n.liked}" aria-label="喜欢这封信" ${n.liked ? 'disabled' : ''}`,
+        `data-like-letter="${+n.id}" aria-pressed="${!!n.liked}" aria-label="喜欢这封信" ${readOnly || n.liked || pending.has(n.id) ? 'disabled' : ''}`,
         'a-heart'
       );
+    // The same letter can be shown in the list and the dialog at once.
+    async function likeLetter(n) {
+      if (!n || readOnly || n.liked || pending.has(n.id)) return;
+      const buttons = () => allA(`[data-like-letter="${+n.id}"]`);
+      pending.add(n.id);
+      buttons().forEach((b) => (b.disabled = true));
+      try {
+        const response = await fetch('/api/cosmos/wall/' + encodeURIComponent(n.id) + '/like', { method: 'POST' });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw Error();
+        n.likes = Number(result.likes) || 0;
+        n.liked = true;
+      } catch {
+        if (paper.open && ui.selectedNoteId === n.id) qA('#paperStatus').textContent = '点赞失败，请重试';
+        else if (paper.isConnected) toast('点赞失败，请重试');
+      } finally {
+        pending.delete(n.id);
+        if (paper.isConnected) buttons().forEach((b) => {
+          b.textContent = '♥ ' + fmtInt(n.likes);
+          b.setAttribute('aria-pressed', String(!!n.liked));
+          b.disabled = !!n.liked;
+        });
+      }
+    }
     const name = (n) => aAuthor(n.nick, n.member_verified);
     function pool() {
       const start = a.wall * BOTTLES_PER_PAGE;
@@ -1584,48 +1644,74 @@
         .map((n, i) => {
           const [x, y] = bottlePosition(i),
             picked = ui.selectedNoteId === n.id;
-          return `<button type="button" aria-pressed="${picked}" data-letter="${+n.id}" class="ly-drift-bottle${picked ? ' is-selected' : ''}" style="--x:${x}%;--y:${y + 2}%;--phase:-${i * 1370}ms" aria-label="读 ${esc(n.nick)} 的信"><span class="ly-bottle-float">${jar(i % 3)}</span><span class="ly-bottle-nick">${a.opened.has(n.id) ? '✓ ' : ''}${esc(n.nick)}</span></button>`;
+          return `<button type="button" aria-haspopup="dialog" aria-pressed="${picked}" data-letter="${+n.id}" class="ly-drift-bottle${picked ? ' is-selected' : ''}" style="--x:${x}%;--y:${y + 2}%;--phase:-${i * 1370}ms" aria-label="读 ${esc(n.nick)} 的信"><span class="ly-bottle-float">${jar(i % 3)}</span><span class="ly-bottle-nick">${a.opened.has(n.id) ? '✓ ' : ''}${esc(n.nick)}</span></button>`;
         })
         .join('');
-      qA('#poolNo').textContent = a.wall + 1 + ' / ' + total;
+      if (!arr.length) qA('.a-bottles').textContent = '水面上还没有漂流瓶';
+      qA('#poolNo').textContent = arr.length ? a.wall + 1 + ' / ' + total : '0 / 0';
       qA('[data-batch="-1"]').disabled = a.wall === 0;
       qA('[data-batch="1"]').disabled = a.wall === total - 1;
     }
-    function read(n, go = false) {
-      ui.selectedNoteId = n?.id || 0;
-      if (n) {
-        a.opened.add(n.id);
-        a.wall = Math.floor(arr.indexOf(n) / BOTTLES_PER_PAGE);
-        qA('#envelope').innerHTML =
-          `<div class="a-info"><span>漂流瓶 #${+n.id}　·　${aDate(n.created_at)}</span>${aBtn('×', 'id="shutLetter" aria-label="收起信件"', 'a-round')}</div>
-          <h3>${name(n)}</h3><p>${esc(n.content)}</p><div class="a-row">${like(n)}${n.pinned ? '<small>置顶</small>' : ''}</div>`;
-        if (go) aGo('reading');
-      } else
-        qA('#envelope').innerHTML =
-          '<div class="a-over">水面来信</div><h2>点一只漂流瓶</h2><p>看看谁在这里留了言。读过的瓶子会留下一个小勾。</p>';
+    let opener;
+    function read(n, trigger) {
+      if (!n) return;
+      if (!paper.open) opener = trigger;
+      ui.selectedNoteId = n.id;
+      a.opened.add(n.id);
+      const index = arr.indexOf(n);
+      a.wall = Math.floor(index / BOTTLES_PER_PAGE);
       pool();
+      body.innerHTML = `<div class="paper-date">${aDate(n.created_at)}${n.pinned ? ' · 置顶' : ''}</div>
+        <div class="paper-scroll" tabindex="0" aria-label="信件内容">${jar(index % 3)}<h2 id="paperTitle">致鲤鱼炫</h2>
+        <p class="paper-ink">${esc(n.content)}</p><div class="paper-sign">——　${name(n)}</div>
+        <div class="paper-foot">${like(n)}${arr.length > 1 ? aBtn('再捞一封 →', 'data-fish', 'a-plain') : ''}</div>
+        <div id="paperStatus" role="status"></div></div>`;
+      if (!paper.open) paper.showModal();
+      else qA('#shutLetter').focus({ preventScroll: true });
     }
+    paper.onclick = (e) => {
+      if (e.target !== paper) return;
+      const box = paper.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) paper.close();
+    };
+    paper.onclose = () => {
+      if (!paper.isConnected || paper.open) return;
+      // Redrawing the pool replaces the bottle that opened the dialog.
+      const target = opener?.isConnected ? opener : qA('.a-bottles .is-selected');
+      target?.focus({ preventScroll: true });
+    };
+    a.timers.push(() => { if (paper.open) paper.close(); });
     function letters() {
       a.words = find.value;
-      const hits = arr.filter((n) =>
-        (n.nick + ' ' + n.content).toLowerCase().includes(a.words.toLowerCase().trim())
-      );
-      qA('#noteCount').textContent = hits.length + ' / ' + arr.length + ' 封';
-      qA('#letterGrid').innerHTML = hits
-        .map(
-          (n, i) =>
-            aBreak(i, hits.length, 'letters', '搜索来信') +
-            `<article class="a-note"><div class="a-info"><b>${name(n)}</b>${n.pinned ? '<strong>置顶</strong>' : ''}</div><p>${esc(n.content)}</p>
-        <div class="a-row"><small>${aDate(n.created_at)}</small>${aBtn('找这只瓶 ↑', `data-locate="${+n.id}"`, 'a-plain')}${like(n)}</div></article>`
-        )
-        .join('');
-      qA('#noteEnd').innerHTML = hits.length
-        ? `共 ${hits.length} 封信　${aJump('回到水面 ↑', 'reading')}`
-        : `没有匹配的信　${aBtn('清空搜索', 'id="resetLetters"')}`;
+      const query = a.words.toLowerCase().trim();
+      const hits = query ? arr.filter((n) => (n.nick + ' ' + n.content).toLowerCase().includes(query)) : arr;
+      const pages = Math.ceil(hits.length / LETTERS_PER_PAGE);
+      a.letterPage = Math.max(0, Math.min(a.letterPage, pages - 1));
+      const start = a.letterPage * LETTERS_PER_PAGE;
+      const page = hits.slice(start, start + LETTERS_PER_PAGE);
+      qA('#noteCount').textContent = hits.length ? `${start + 1}–${start + page.length} / ${hits.length} 封` : '0 封';
+      qA('#letterGrid').innerHTML = page.map((n) =>
+        `<article class="a-note"><div class="a-info"><b>${name(n)}</b>${n.pinned ? '<strong>置顶</strong>' : ''}</div>
+         <p>${esc(n.content)}</p><div class="a-row"><small>${aDate(n.created_at)}</small>
+         ${aBtn('读信', `data-letter="${+n.id}" aria-haspopup="dialog" aria-label="读 ${esc(n.nick)} 的信"`, 'a-plain')}${like(n)}</div></article>`
+      ).join('');
+      qA('#letterPages').hidden = pages < 2;
+      qA('#pageNo').textContent = `第 ${a.letterPage + 1} / ${pages} 页`;
+      qA('[data-page-step="-1"]').disabled = !a.letterPage;
+      qA('[data-page-step="1"]').disabled = a.letterPage >= pages - 1;
+      const empty = qA('#emptyLetters');
+      empty.hidden = !!hits.length;
+      if (!hits.length) empty.innerHTML = query
+        ? `没有匹配的信　${aBtn('清空搜索', 'id="resetLetters"')}`
+        : '还没有来信';
     }
-    read(byId(ui.selectedNoteId) || arr[a.wall * BOTTLES_PER_PAGE]);
+    pool();
     letters();
-    find.oninput = letters;
+    function searchLetters() {
+      a.letterPage = 0;
+      letters();
+    }
+    find.oninput = searchLetters;
     qA('.a-page').addEventListener('click', (e) => {
       const t = e.target.closest('button');
       if (!t) return;
@@ -1633,20 +1719,28 @@
       if (v.batch) {
         a.wall =
           v.batch === 'random' ? (a.wall + 1 + Math.floor(Math.random() * (total - 1))) % total : a.wall + +v.batch;
-        read(null);
+        ui.selectedNoteId = 0;
+        pool();
       }
-      if (v.letter || v.locate) read(byId(+(v.letter || v.locate)), !!v.locate || innerWidth <= 910);
-      if (t.id === 'shutLetter') read(null);
-      if (t.id === 'fishLetter')
-        read(
-          arr[
-            (arr.findIndex((n) => n.id === ui.selectedNoteId) + 1 + Math.floor(Math.random() * (arr.length - 1))) %
-              arr.length
-          ]
-        );
+      if (v.letter) read(byId(+v.letter), t);
+      if (v.likeLetter) {
+        if (paper.open) qA('#paperStatus').textContent = '';
+        likeLetter(byId(+v.likeLetter));
+      }
+      if (t.id === 'shutLetter') paper.close();
+      if (t.hasAttribute('data-fish')) {
+        const current = arr.findIndex((n) => n.id === ui.selectedNoteId);
+        const offset = Math.floor(Math.random() * (arr.length - (current >= 0 ? 1 : 0)));
+        read(arr[(current + 1 + offset) % arr.length], t);
+      }
+      if (v.pageStep) {
+        a.letterPage += +v.pageStep;
+        letters();
+        aGo('letters', true);
+      }
       if (t.id === 'resetLetters') {
         find.value = '';
-        letters();
+        searchLetters();
         find.focus();
       }
     });
@@ -1692,7 +1786,7 @@
     f.className = 'a-form';
     f.insertAdjacentHTML(
       'beforeend',
-      '<div class="a-row"><button id="smSubmitBtn" type="submit" class="a-btn a-gold">确认投稿</button><span id="check" role="status"></span></div>'
+      `<div class="a-row">${aJump('核对预览', 'review')}<button id="smSubmitBtn" type="submit" class="a-btn a-gold">确认投稿</button><span id="check" role="status"></span></div>`
     );
     const kind = ui.submitKind;
     const examples = aExamples(kind, d);
@@ -1960,8 +2054,10 @@
       state.data = normalizeData(fresh);
       state.realLoaded = true;
       retryBox.hidden = true;
-      if (first) render();
-      else {
+      if (first) {
+        render();
+        aResume();
+      } else {
         updateLive(state.data);
         syncHomeLiveCard(state.data);
         if (changed || !lake.querySelector('.ly-tow-board')) homeGallery.start(state.data);
@@ -1977,7 +2073,6 @@
     if (lightboxDialog.open) lightboxDialog.close();
     state.route = parseRoute();
     render();
-    window.scrollTo({top:0,behavior:'instant'});
     if (state.data) aResume();
   });
   window.addEventListener('scroll', syncTopbar, {passive:true});
