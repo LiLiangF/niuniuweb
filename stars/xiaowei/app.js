@@ -4,6 +4,83 @@
   const page = $('#page'), menu = $('#menu'), toggle = $('#toggle'), viewer = $('#viewer');
   const version = new URL(document.currentScript.src).searchParams.get('v') || 'dev';
   const cssVersion=new URL(document.querySelector('link[href*="/stars/xiaowei/style.css"]').href).searchParams.get('v')||'dev';
+  // 2027 跨年开屏与贺卡：按东八区（UTC+8）2026-12-31 00:00:00 的服务器时间自动触发。
+  // 仅依据同源接口 HTTP Date 响应头 + 单调时钟推进判断，不信任浏览器本地时间；未到点前不请求跨年脚本或素材。
+  // 活动结束后或需紧急回退时，将 NEW_YEAR_2027_ENABLED 改为 false 即可立即关闭。
+  const NEW_YEAR_2027_ENABLED = true;
+  const NEW_YEAR_2027_START_MS = Date.parse('2026-12-31T00:00:00+08:00');
+  const NEW_YEAR_TIMER_CAP_MS = 2147483647;
+  const newYearPreview = ['127.0.0.1','localhost','[::1]'].includes(location.hostname) &&
+    new URLSearchParams(location.search).get('newyear') === '1';
+  let newYearHost, newYearController, newYearEpoch=0, newYearSeen=false;
+  let serverClockMs=null, serverClockPerf=0, newYearTimer=0, lastRefreshAt=0;
+  function serverNowMs(){
+    if(serverClockMs===null)return null;
+    return serverClockMs+Math.max(0,performance.now()-serverClockPerf);
+  }
+  function isNewYearActive(){
+    if(newYearPreview)return true;
+    if(!NEW_YEAR_2027_ENABLED)return false;
+    const now=serverNowMs();
+    return now!==null&&now>=NEW_YEAR_2027_START_MS;
+  }
+  function clearNewYearTimer(){
+    if(newYearTimer){clearTimeout(newYearTimer);newYearTimer=0;}
+  }
+  function scheduleNewYearHome(){
+    clearNewYearTimer();
+    if(route!=='home'||document.hidden||newYearHost||!NEW_YEAR_2027_ENABLED||newYearPreview)return;
+    const now=serverNowMs();
+    if(now===null)return;
+    const remain=NEW_YEAR_2027_START_MS-now;
+    if(remain<=0){mountNewYearHome();return;}
+    newYearTimer=setTimeout(()=>{
+      newYearTimer=0;
+      if(route!=='home'||document.hidden)return;
+      if(isNewYearActive())mountNewYearHome();
+      else scheduleNewYearHome();
+    },Math.min(remain+50,NEW_YEAR_TIMER_CAP_MS));
+  }
+  function syncServerClock(response){
+    const raw=response?.headers?.get?.('date');
+    if(!raw)return;
+    const parsed=Date.parse(raw);
+    if(!Number.isFinite(parsed))return;
+    serverClockMs=parsed;
+    serverClockPerf=performance.now();
+    if(route==='home')mountNewYearHome();
+  }
+  function unmountNewYearHome(){
+    clearNewYearTimer();
+    ++newYearEpoch;
+    newYearController?.destroy();newYearController=null;
+    newYearHost?.remove();newYearHost=null;
+  }
+  function mountNewYearHome(){
+    if(newYearHost)return;
+    if(!isNewYearActive()){scheduleNewYearHome();return;}
+    clearNewYearTimer();
+    const host=document.createElement('div'),epoch=++newYearEpoch;
+    newYearHost=host;document.body.append(host);
+    import('/stars/xiaowei/new-year-2027.js?v='+encodeURIComponent(cssVersion)).then(mod=>{
+      if(epoch!==newYearEpoch||route!=='home'||!host.isConnected)return;
+      let auto=!newYearSeen;
+      try{auto=auto&&!sessionStorage.getItem('xiaowei.newYear.2027');}catch{}
+      newYearController=mod.mountNewYear(host,cssVersion,auto);
+      newYearSeen=true;
+      try{sessionStorage.setItem('xiaowei.newYear.2027','1');}catch{}
+    }).catch(()=>{if(epoch===newYearEpoch)unmountNewYearHome();});
+  }
+  function syncNewYearVisibility(){
+    if(document.hidden){clearNewYearTimer();return;}
+    if(route!=='home')return;
+    if(isNewYearActive()){mountNewYearHome();return;}
+    scheduleNewYearHome();
+    if(NEW_YEAR_2027_ENABLED&&!newYearPreview&&Date.now()-lastRefreshAt>15000)refresh();
+  }
+  document.addEventListener('visibilitychange',syncNewYearVisibility);
+  window.addEventListener('pagehide',unmountNewYearHome);
+  window.addEventListener('pageshow',()=>{if(route==='home')mountNewYearHome();});
   let voiceHost, voiceController, voiceLoading;
   function mountVoiceView(){
     const target=page.querySelector('[data-voice-host]');
@@ -841,6 +918,7 @@
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
       <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
     if(route==='home'){
+      mountNewYearHome();
       readingCredit=false;lastTailKey='';$('.credit-echo').replaceChildren();
       if(window.XiaoweiRabbitStage){
         window.XiaoweiRabbitStage.mount(page,rabbitCtx());
@@ -912,6 +990,7 @@
     const commit=()=>{
       if(id!==navigationId){incoming?.remove();return}
       if(route==='home'){
+        unmountNewYearHome();
         painting=false;
         window.XiaoweiRabbitStage?.unmount();
         const last=$('#photos .frame:last-child');
@@ -974,8 +1053,10 @@
   });
   async function refresh(){
     if(document.hidden)return;
+    lastRefreshAt=Date.now();
     try{
       const r=await fetch('/api/cosmos/star/xiaowei',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      syncServerClock(r);
       if(!r.ok)throw Error();
       const fresh=await r.json();
       if(!fresh.star)throw Error();

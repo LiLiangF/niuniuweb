@@ -782,3 +782,90 @@ test('cloud-saved activities show non-blocking login reminders across header, ho
  assert.match(legacyApp,/const embeddedPet = Boolean\(embedMode \|\| document\.documentElement\.dataset\.embed\)/);
  assert.match(legacyApp,/\.form-panel :is\(h3,p\),\.wall-member-tip/);
 });
+
+test('new-year 2027 splash & card triggers strictly at 2026-12-31 00:00:00 UTC+8 using server Date header',()=>{
+  const snippet=app.slice(app.indexOf('  const NEW_YEAR_2027_ENABLED ='),app.indexOf('  function unmountNewYearHome()'));
+  assert.match(app,/const r=await fetch\('\/api\/cosmos\/star\/xiaowei',\{cache:'no-store'[\s\S]{0,80}syncServerClock\(r\);/);
+  const makeHarness=(hostname='nncm.top',search='')=>{
+    let perfNow=1000, mounts=0, timers=[];
+    const ctx={
+      location:{hostname,search},
+      URLSearchParams,
+      Date,
+      Number,
+      Math,
+      document:{hidden:false},
+      performance:{now:()=>perfNow},
+      route:'home',
+      newYearHost:null,
+      setTimeout:(fn,ms)=>{const id=timers.length+1;timers.push({id,fn,ms,cleared:false});return id;},
+      clearTimeout:(id)=>{const t=timers.find(x=>x.id===id);if(t)t.cleared=true;},
+      mountNewYearHome:()=>{if(!ctx.isNewYearActive()){ctx.scheduleNewYearHome();return;}mounts++;},
+    };
+    const api=vm.runInNewContext(snippet+'\n({NEW_YEAR_2027_START_MS,serverNowMs,isNewYearActive,syncServerClock,scheduleNewYearHome,clearNewYearTimer})',ctx);
+    Object.assign(ctx,api);
+    return {
+      ...api,
+      setPerf:(v)=>{perfNow=v;},
+      getMounts:()=>mounts,
+      getTimers:()=>timers,
+      fakeResp:(dateHeader)=>({headers:{get:(k)=>k.toLowerCase()==='date'?dateHeader:null}}),
+    };
+  };
+
+  // Exact UTC+8 boundary: 2026-12-31 00:00:00 +08:00 === 2026-12-30T16:00:00.000Z
+  const prod=makeHarness('nncm.top','?newyear=1');
+  assert.equal(prod.NEW_YEAR_2027_START_MS,Date.UTC(2026,11,30,16,0,0));
+  // Fail-closed before server Date arrives; non-loopback ?newyear=1 cannot bypass gate
+  assert.equal(prod.serverNowMs(),null);
+  assert.equal(prod.isNewYearActive(),false);
+
+  // 1 second before midnight UTC+8 (2026-12-30 15:59:59 GMT): stays closed & schedules rollover timer
+  prod.syncServerClock(prod.fakeResp('Wed, 30 Dec 2026 15:59:59 GMT'));
+  assert.equal(prod.isNewYearActive(),false);
+  assert.equal(prod.getMounts(),0);
+  assert.equal(prod.getTimers().length,1);
+  assert.equal(prod.getTimers()[0].ms,1050);
+
+  // Monotonic clock advances 1s to exact 00:00:00 UTC+8 -> timer fires and unlocks
+  prod.setPerf(2000);
+  assert.equal(prod.isNewYearActive(),true);
+  prod.getTimers()[0].fn();
+  assert.equal(prod.getMounts(),1);
+
+  // Direct sync at or after 2026-12-31 00:00:00 +08:00 mounts immediately
+  const live=makeHarness('nncm.top','');
+  live.syncServerClock(live.fakeResp('Wed, 30 Dec 2026 16:00:00 GMT'));
+  assert.equal(live.isNewYearActive(),true);
+  assert.equal(live.getMounts(),1);
+
+  // Loopback preview (?newyear=1 on 127.0.0.1) works immediately before Dec 31
+  const local=makeHarness('127.0.0.1','?newyear=1');
+  assert.equal(local.isNewYearActive(),true);
+
+  // Verify dynamic import uses cssVersion (star-dir cache buster), hashed assets exist, and hardening guards hold
+  assert.match(app,/import\('\/stars\/xiaowei\/new-year-2027\.js\?v='\+encodeURIComponent\(cssVersion\)\)/);
+  const nyJs=read('stars/xiaowei/new-year-2027.js');
+  const mAudio=nyJs.match(/"new-year-2027\.mp3":\s*"([^"]+)"/);
+  assert.ok(mAudio,'new-year-2027.mp3 hashed mapping exists');
+  assert.ok(fs.existsSync(new URL('../stars/xiaowei/assets/new-year/'+mAudio[1],import.meta.url)),'mapped audio file exists');
+  const mDesktop=nyJs.match(/'(opening-desktop-[0-9a-f]{12}\.mp4)'/);
+  const mMobile=nyJs.match(/'(opening-mobile-[0-9a-f]{12}\.mp4)'/);
+  assert.ok(mDesktop && mMobile,'hashed desktop and mobile opening MP4s referenced');
+  for(const [label,name,maxBytes] of [['desktop',mDesktop[1],2*1024*1024],['mobile',mMobile[1],1024*1024]]){
+    const fileUrl=new URL('../stars/xiaowei/assets/new-year/'+name,import.meta.url);
+    assert.ok(fs.existsSync(fileUrl),label+' MP4 exists on disk: '+name);
+    const stat=fs.statSync(fileUrl);
+    assert.ok(stat.size>0 && stat.size<=maxBytes,label+' MP4 stays within 2C4G budget: '+stat.size);
+  }
+  assert.match(read('stars/xiaowei/assets/new-year/hanzi-writer-data-license.txt'),/^ARPHIC PUBLIC LICENSE\r?\n/);
+  assert.equal((nyJs.match(/xwr-invite-writing/g)||[]).length,1,'xwr-invite-writing SVG is deduplicated');
+  assert.match(nyJs,/const cleanXmlText\s*=\s*value\s*=>\s*String\(value\s*\?\?\s*''\)\.replace\(\/\[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\uFFFE\\uFFFF\]\/g,\s*''\)/);
+  assert.match(nyJs,/if\s*\(changed && dialog\.classList\.contains\('reading'\)\)\s*\{\s*leave\(true\);\s*return;\s*\}/);
+  assert.match(nyJs,/if\(document\.hidden\)\{cancelPrepare\(\);clearStallTimer\(\);/);
+  assert.match(nyJs,/const XWR_SIGN_START = 7020;/);
+  assert.match(nyJs,/const XWR_FINALE_AT = XWR_SIGN_START \+ XWR_SIGN_DUR;/);
+  assert.match(nyJs,/xwr-intro-finish/);
+  assert.match(nyJs,/xwr-entry-bunny/);
+  assert.match(nyJs,/xwr-rabbit-awake/);
+});
